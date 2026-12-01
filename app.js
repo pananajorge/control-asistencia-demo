@@ -308,9 +308,25 @@ async function gestionarClaves() {
 
 // ---- arranque ----
 const vistaAdmin = () => $('vista').value === 'admin';
-async function refrescar() {
-  await sincronizar();
-  vistaAdmin() ? pintarAdmin() : pintarTrab();
+// Una sola consulta a la vez: evita que dos clics seguidos abran dos veces la ventana de la clave
+let enCurso = null;
+function refrescar() {
+  if (enCurso) return enCurso;
+  const quien = vistaAdmin() ? 'ADMIN' : usuarioId;
+  const textoLogin = $('b-login').textContent;
+  if (REMOTO) { $('modo').textContent = 'Verificando…'; $('b-login').disabled = true; $('b-login').textContent = 'Verificando…'; $('b-act').disabled = true; }
+  enCurso = (async () => {
+    try {
+      await sincronizar();
+      vistaAdmin() ? pintarAdmin() : pintarTrab();
+    } finally {
+      enCurso = null;
+      $('b-login').disabled = false; $('b-login').textContent = textoLogin; $('b-act').disabled = false;
+    }
+    const ahora = vistaAdmin() ? 'ADMIN' : usuarioId;
+    if (ahora !== quien && claveGuardada(ahora)) refrescar(); // cambió de pantalla o de persona mientras cargaba
+  })();
+  return enCurso;
 }
 DB.trabajadores.forEach((t) => $('usuario').add(new Option(t.nombres, t.id)));
 $('usuario').onchange = (e) => {
@@ -340,5 +356,9 @@ $('b-reset').onclick = () => {
   if (confirm('¿Borrar todas las marcaciones de prueba?')) { DB.marcaciones = []; guardar(); pintarAdmin(); }
 };
 setInterval(() => { $('reloj').textContent = 'Hora Lima: ' + lima(new Date()).toISOString().slice(11, 19); }, 1000);
-if (REMOTO) setInterval(() => { if (!dlg.open && !document.hidden) refrescar(); }, 30000);
+// Actualización automática: solo si ya hay una clave válida guardada; nunca abre la ventana de la clave
+if (REMOTO) setInterval(() => {
+  const quien = vistaAdmin() ? 'ADMIN' : usuarioId;
+  if (!dlg.open && !document.hidden && claveGuardada(quien)) refrescar();
+}, 30000);
 $('modo').textContent = REMOTO ? 'Compartido' : 'Modo local (solo este navegador)';if (!REMOTO || claveGuardada(usuarioId)) refrescar(); else pintarTrab(); // en modo compartido espera a que el trabajador ingrese su clave

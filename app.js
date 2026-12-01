@@ -20,9 +20,11 @@ const DB = JSON.parse(localStorage.getItem(KEY) || 'null') || {
   ['TRB0003', 'Pedro Acero'], ['TRB0004', 'Adolfo Araoz'], ['TRB0005', 'Jorge Panana'],
   ['TRB0006', 'Pedro Gutierrez'], ['TRB0007', 'Carlos Perez'], ['TRB0008', 'Marina Yaranga'],
 ].forEach(([id, nombres]) => {
-  if (!DB.trabajadores.some((t) => t.id === id)) {
-    DB.trabajadores.push({ id, nombres, cargo: 'Por definir', inicioMin: 480, finMin: 1020, tol: 10 });
-  }
+  // Horario variable: se considera asistencia entre 07:00 y 18:00; sin tardanza.
+  const cfg = { variable: true, inicioMin: 420, finMin: 1080, tol: 0 };
+  const t = DB.trabajadores.find((x) => x.id === id);
+  if (t) Object.assign(t, cfg); // actualiza datos ya guardados en el navegador
+  else DB.trabajadores.push({ id, nombres, cargo: 'Por definir', ...cfg });
 });
 const guardar = () => {
   try { localStorage.setItem(KEY, JSON.stringify(DB)); return true; } catch { return false; }
@@ -46,7 +48,9 @@ function fechaJornada(d, t, tipo) {
   }
   return hoy;
 }
+const fueraVentana = (d, t) => !!t.variable && (minDia(d) < t.inicioMin || minDia(d) > t.finMin);
 function tardanza(d, t) {
+  if (t.variable) return 0; // horario variable: no hay tardanza
   let r = minDia(d) - t.inicioMin;
   if (t.finMin <= t.inicioMin && r < -720) r += 1440;
   return r > t.tol ? r : 0;
@@ -68,7 +72,7 @@ function pintarTrab() {
   const ult = mias[0];
   $('t-nombre').textContent = t.nombres;
   const h = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-  $('t-datos').textContent = `${t.cargo} · ${DB.proyecto.nombre} · Horario ${h(t.inicioMin)}–${h(t.finMin)}${t.finMin <= t.inicioMin ? ' (nocturno)' : ''} · ${hoy}`;
+  $('t-datos').textContent = `${t.cargo} · ${DB.proyecto.nombre} · ${t.variable ? 'Horario variable' : 'Horario'} ${h(t.inicioMin)}–${h(t.finMin)}${t.finMin <= t.inicioMin ? ' (nocturno)' : ''} · ${hoy}`;
   $('t-estado').innerHTML = ult
     ? `Última marcación: <b>${ult.tipo}</b> a las ${hhmm(new Date(ult.ts))} (${ult.fechaJornada})`
     : 'Sin marcaciones todavía.';
@@ -76,7 +80,7 @@ function pintarTrab() {
   $('b-ing').disabled = !!abierta;
   $('b-sal').disabled = !abierta;
   $('t-hist').innerHTML = '<tr><th>Jornada</th><th>Tipo</th><th>Hora</th><th>Ubicación</th><th>Horario</th></tr>' +
-    mias.slice(0, 10).map((m) => `<tr><td>${m.fechaJornada}</td><td>${m.tipo}</td><td>${hhmm(new Date(m.ts))}</td><td>${badgeUbi(m.estadoUbicacion)}</td><td>${m.minTardanza ? `<span class="b warn">Tardanza ${m.minTardanza} min</span>` : '<span class="b ok">Puntual</span>'}</td></tr>`).join('');
+    mias.slice(0, 10).map((m) => `<tr><td>${m.fechaJornada}</td><td>${m.tipo}</td><td>${hhmm(new Date(m.ts))}</td><td>${badgeUbi(m.estadoUbicacion)}</td><td>${m.fueraVentana ? '<span class="b warn">Fuera de 07:00–18:00</span>' : m.minTardanza ? `<span class="b warn">Tardanza ${m.minTardanza} min</span>` : '<span class="b ok">Puntual</span>'}</td></tr>`).join('');
 }
 const badgeUbi = (e) => ({
   DENTRO_DE_ZONA: '<span class="b ok">Dentro de zona</span>',
@@ -137,7 +141,8 @@ async function confirmar() {
     minTardanza: tipo === 'INGRESO' ? tardanza(ahora, t) : 0,
     lat: gps?.lat ?? null, lng: gps?.lng ?? null, precisionM: gps?.precisionM ?? null,
     distM: ubi.dist, estadoUbicacion: ubi.estado,
-    validacion: ubi.estado === 'DENTRO_DE_ZONA' ? 'CONFORME' : 'OBSERVADO', foto: fotoData,
+    fueraVentana: fueraVentana(ahora, t),
+    validacion: ubi.estado === 'DENTRO_DE_ZONA' && !fueraVentana(ahora, t) ? 'CONFORME' : 'OBSERVADO', foto: fotoData,
   };
   DB.marcaciones.push(reg);
   if (!guardar()) { // no confirmar si no se pudo guardar la foto

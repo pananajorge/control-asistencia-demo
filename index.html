@@ -5,33 +5,43 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Control de Asistencia — Demostración</title>
 <style>
-  :root{--az:#1d4ed8;--vd:#15803d;--am:#b45309;--rj:#b91c1c;--gr:#64748b;--bd:#e2e8f0}
+  /* Paleta: fondo #D5F3FF · texto #00047B · botón principal #005AFF · franjas #0059FF / #03047E · detalles #51B6F8 / #3A79C1 */
+  :root{--fondo:#D5F3FF;--navy:#00047B;--azul:#005AFF;--franja:#0059FF;--oscuro:#03047E;--cel:#51B6F8;--medio:#3A79C1;
+        --vd:#15803d;--am:#b45309;--rj:#b91c1c;--bd:#B7DDF3}
   *{box-sizing:border-box}
-  body{margin:0;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;color:#0f172a;background:#fff;min-height:100vh}
-  body::before{content:"";position:fixed;inset:0;z-index:-1;background:#fff url(fondo.svg) center/cover no-repeat}
-  .proto{background:#fef3c7;color:#92400e;font-size:12px;text-align:center;padding:4px}
-  header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--bd);background:rgba(255,255,255,.95)}
-  header h1{font-size:16px;margin:0;color:var(--az);flex:1}
+  html{background:var(--fondo)}
+  body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;color:var(--navy);background:transparent}
+  body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--fondo) url(fondo.svg) center/cover no-repeat}
+  a{color:var(--azul)}
+  header{display:flex;align-items:center;gap:12px;padding:12px 16px;background:#fff;border-bottom:3px solid var(--azul)}
+  header h1{font-size:16px;margin:0;color:var(--navy);flex:1}
   select,input,button{font:inherit}
-  select,input{padding:8px;border:1px solid var(--bd);border-radius:8px}
-  main{max-width:960px;margin:0 auto;padding:16px}
-  .card{border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px;background:rgba(255,255,255,.97);overflow-x:auto}
+  select,input{padding:8px;border:1px solid var(--medio);border-radius:8px;background:#fff;color:var(--navy)}
+  main{flex:1 0 auto;width:100%;max-width:960px;margin:0 auto;padding:16px}
+  .card{border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px;background:#fff;overflow-x:auto}
   .big{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  button{border:0;border-radius:12px;padding:18px;font-weight:600;color:#fff;background:var(--az);cursor:pointer}
-  button.vd{background:var(--vd)} button.sec{background:#fff;color:var(--az);border:1px solid var(--az)} button:disabled{opacity:.5}
-  .sm{padding:8px 12px;border-radius:8px;font-size:14px}
+  button{border:2px solid transparent;border-radius:12px;padding:18px;font-weight:700;color:#fff;background:var(--azul);cursor:pointer}
+  button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--cel);outline-offset:2px}
+  button.sec{background:#fff;color:var(--navy);border-color:var(--medio)}
+  button.az2{background:var(--oscuro)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .marcar{min-height:68px;font-size:18px;letter-spacing:.2px;box-shadow:0 2px 0 rgba(0,4,123,.25)}
+  .sm{padding:8px 12px;border-radius:8px;font-size:14px;font-weight:600}
   .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-  .kpi{border:1px solid var(--bd);border-radius:12px;padding:12px;background:rgba(255,255,255,.97)}.kpi b{display:block;font-size:26px}
+  .kpi{border:1px solid var(--bd);border-radius:12px;padding:12px;background:#fff;border-top:4px solid var(--franja)}.kpi b{display:block;font-size:26px}
   table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:left}
-  .b{padding:2px 8px;border-radius:99px;font-size:12px;color:#fff}.ok{background:var(--vd)}.warn{background:var(--am)}.bad{background:var(--rj)}.gris{background:var(--gr)}
-  dialog{border:0;border-radius:16px;max-width:460px;width:94%;padding:16px}
+  th{color:var(--navy);border-bottom:2px solid var(--medio)}
+  .b{padding:2px 8px;border-radius:99px;font-size:12px;color:#fff}.ok{background:var(--vd)}.warn{background:var(--am)}.bad{background:var(--rj)}.gris{background:var(--medio)}
+  dialog{border:0;border-radius:16px;max-width:460px;width:94%;padding:16px;background:#fff;color:var(--navy)}
+  dialog::backdrop{background:rgba(0,4,123,.55)}
   .cam{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:3/4}
   .cam video,.cam img{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
   .cam img{transform:none}
-  .marco{position:absolute;inset:12% 18%;border:3px dashed #fff;border-radius:50%;opacity:.8;pointer-events:none}
-  .muted{color:var(--gr);font-size:13px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .marco{position:absolute;inset:12% 18%;border:3px dashed #fff;border-radius:50%;opacity:.85;pointer-events:none}
+  .muted{color:rgba(0,4,123,.75);font-size:13px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .hidden{display:none}
-  .pie{text-align:center;font-size:13px;color:#475569;padding:12px 16px;margin-top:8px;background:rgba(255,255,255,.95);border-top:1px solid var(--bd)}
+  .pie{flex-shrink:0;text-align:center;font-size:13px;color:var(--navy);padding:12px 16px;background:#fff;border-top:3px solid var(--azul)}
+  @media (max-width:520px){.big{grid-template-columns:1fr}.marcar{min-height:76px;font-size:20px}}
 </style>
 </head>
 <body>
@@ -48,8 +58,8 @@
     <p id="t-estado"></p>
     <p><button class="sm" id="b-login">Ingresar con mi clave</button></p>
     <div class="big">
-      <button class="vd" id="b-ing">Marcar INGRESO</button>
-      <button id="b-sal">Marcar SALIDA</button>
+      <button class="marcar" id="b-ing">Marcar INGRESO</button>
+      <button class="marcar az2" id="b-sal">Marcar SALIDA</button>
     </div>
   </div>
   <div class="card"><b>Mi historial</b><table id="t-hist"></table></div>
@@ -80,7 +90,7 @@
   <div class="row">
     <button class="sm" id="d-cap">Tomar foto</button>
     <button class="sm sec hidden" id="d-rep">Repetir</button>
-    <button class="sm vd hidden" id="d-ok">Confirmar marcación</button>
+    <button class="sm hidden" id="d-ok">Confirmar marcación</button>
     <button class="sm sec" id="d-x">Cancelar</button>
   </div>
 </dialog>

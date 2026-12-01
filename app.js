@@ -216,9 +216,9 @@ function pintarAdmin() {
     : kpi(del.length, 'Marcaciones (todas las fechas)') + kpi(jornadas, 'Jornadas con marcación') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Jornadas sin salida') + kpi(fuera, 'Observadas (ubicación)');
   const p = DB.proyecto.punto;
   $('sede-info').textContent = `Sede: ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)} · radio ${p.radioM} m`;
-  $('a-tabla').innerHTML = '<tr><th>Fecha</th><th>Trabajador</th><th>Tipo</th><th>Hora</th><th>Ubicación</th><th>Distancia</th><th>Mapa</th><th>Validación</th><th></th></tr>' +
-    (del.map((m) => `<tr><td>${esc(m.fechaJornada)}</td><td>${esc(m.nombres)}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${badgeUbi(m.estadoUbicacion)}</td><td>${m.distM ?? '—'} m</td><td>${enlaceMapa(m)}</td><td><span class="b ${m.validacion === 'CONFORME' ? 'ok' : 'warn'}">${esc(m.validacion)}</span></td><td><button class="sm sec" data-id="${esc(m.id)}">Ver</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted">Sin marcaciones' + (f ? ' en esta fecha. Pulsa “Ver todas las fechas”.' : '.') + '</td></tr>') +
-    '<tr><td colspan="9" class="muted">¹ En el sistema real “ausente” solo aplica a quien estaba programado ese día.</td></tr>';
+  $('a-tabla').innerHTML = '<tr><th>Fecha</th><th>Trabajador</th><th>Tipo</th><th>Hora</th><th>Ubicación</th><th>Distancia</th><th>Dirección (aprox.)</th><th>Mapa</th><th>Validación</th><th></th></tr>' +
+    (del.map((m) => `<tr><td>${esc(m.fechaJornada)}</td><td>${esc(m.nombres)}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${badgeUbi(m.estadoUbicacion)}</td><td>${m.distM ?? '—'} m</td><td>${esc(m.direccion) || '<span class="muted">—</span>'}</td><td>${enlaceMapa(m)}</td><td><span class="b ${m.validacion === 'CONFORME' ? 'ok' : 'warn'}">${esc(m.validacion)}</span></td><td><button class="sm sec" data-id="${esc(m.id)}">Ver</button></td></tr>`).join('') || '<tr><td colspan="10" class="muted">Sin marcaciones' + (f ? ' en esta fecha. Pulsa “Ver todas las fechas”.' : '.') + '</td></tr>') +
+    '<tr><td colspan="10" class="muted">¹ En el sistema real “ausente” solo aplica a quien estaba programado ese día.</td></tr>';
   $('a-tabla').querySelectorAll('button[data-id]').forEach((b) => b.onclick = () => detalle(b.dataset.id));
 }
 async function detalle(id) {
@@ -226,7 +226,7 @@ async function detalle(id) {
   $('det-c').innerHTML = `<h3 style="margin-top:0">${esc(m.nombres)}</h3>
     <div id="det-foto" class="muted">Cargando foto…</div>
     <p>${esc(m.tipo)} · ${esc(m.ts)} (UTC)<br>Hora Lima: ${hhmm(new Date(m.ts))} · Jornada ${esc(m.fechaJornada)}<br>
-    Lat/Lng: ${m.lat ?? '—'}, ${m.lng ?? '—'} · precisión ${m.precisionM ?? '—'} m · ${enlaceMapa(m)}<br>Distancia a la sede: ${m.distM ?? '—'} m<br>${badgeUbi(m.estadoUbicacion)} · ID ${esc(m.id)}</p>`;
+    Lat/Lng: ${m.lat ?? '—'}, ${m.lng ?? '—'} · precisión ${m.precisionM ?? '—'} m · ${enlaceMapa(m)}<br>Dirección aprox.: ${esc(m.direccion) || '—'}<br>Distancia a la sede: ${m.distM ?? '—'} m<br>${badgeUbi(m.estadoUbicacion)} · ID ${esc(m.id)}</p>`;
   $('det').showModal();
   const ponerFoto = (src) => { $('det-foto').outerHTML = `<img src="${src}" style="width:100%;border-radius:12px" alt="Evidencia">`; };
   if (m.foto) return ponerFoto(m.foto);

@@ -325,6 +325,4 @@ $('b-sede').onclick = async () => {
 };
 setInterval(() => { $('reloj').textContent = 'Hora Lima: ' + lima(new Date()).toISOString().slice(11, 19); }, 1000);
 if (REMOTO) setInterval(() => { if (!dlg.open && !document.hidden) refrescar(); }, 30000);
-$('modo').textContent = REMOTO ? 'Compartido' : 'Modo local (solo este navegador)';
-if (REMOTO) $('banner').textContent = 'VERSIÓN DE DEMOSTRACIÓN — registros en Google Sheets y fotos en Drive (privado). Hora oficial: la del servidor.';
-if (!REMOTO || claveGuardada(usuarioId)) refrescar(); else pintarTrab(); // en modo compartido espera a que el trabajador ingrese su clave
+$('modo').textContent = REMOTO ? 'Compartido' : 'Modo local (solo este navegador)';if (!REMOTO || claveGuardada(usuarioId)) refrescar(); else pintarTrab(); // en modo compartido espera a que el trabajador ingrese su clave

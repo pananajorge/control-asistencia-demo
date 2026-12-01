@@ -7,20 +7,20 @@
 <style>
   :root{--az:#1d4ed8;--vd:#15803d;--am:#b45309;--rj:#b91c1c;--gr:#64748b;--bd:#e2e8f0}
   *{box-sizing:border-box}
-  body{margin:0;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;color:#0f172a;background:#fff}
+  body{margin:0;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;color:#0f172a;background:#fff url(fondo.png) center/cover no-repeat fixed;min-height:100vh}
   .proto{background:#fef3c7;color:#92400e;font-size:12px;text-align:center;padding:4px}
-  header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--bd)}
+  header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--bd);background:rgba(255,255,255,.95)}
   header h1{font-size:16px;margin:0;color:var(--az);flex:1}
   select,input,button{font:inherit}
   select,input{padding:8px;border:1px solid var(--bd);border-radius:8px}
   main{max-width:960px;margin:0 auto;padding:16px}
-  .card{border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px}
+  .card{border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px;background:rgba(255,255,255,.97);overflow-x:auto}
   .big{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   button{border:0;border-radius:12px;padding:18px;font-weight:600;color:#fff;background:var(--az);cursor:pointer}
   button.vd{background:var(--vd)} button.sec{background:#fff;color:var(--az);border:1px solid var(--az)} button:disabled{opacity:.5}
   .sm{padding:8px 12px;border-radius:8px;font-size:14px}
   .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-  .kpi{border:1px solid var(--bd);border-radius:12px;padding:12px}.kpi b{display:block;font-size:26px}
+  .kpi{border:1px solid var(--bd);border-radius:12px;padding:12px;background:rgba(255,255,255,.97)}.kpi b{display:block;font-size:26px}
   table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:left}
   .b{padding:2px 8px;border-radius:99px;font-size:12px;color:#fff}.ok{background:var(--vd)}.warn{background:var(--am)}.bad{background:var(--rj)}.gris{background:var(--gr)}
   dialog{border:0;border-radius:16px;max-width:460px;width:94%;padding:16px}

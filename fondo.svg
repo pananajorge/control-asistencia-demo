@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <pattern id="rejilla" width="22" height="22" patternUnits="userSpaceOnUse">
+      <path d="M22 0H0V22" fill="none" stroke="#1d4ed8" stroke-width="2" opacity=".55"/>
+    </pattern>
+    <pattern id="rejillaClara" width="22" height="22" patternUnits="userSpaceOnUse">
+      <path d="M22 0H0V22" fill="none" stroke="#38bdf8" stroke-width="2" opacity=".7"/>
+    </pattern>
+    <pattern id="puntos" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="6" r="4" fill="#ffffff"/>
+    </pattern>
+    <linearGradient id="gAzul" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e40af"/><stop offset="1" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <linearGradient id="gCeleste" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="gRosa" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f472b6"/><stop offset="1" stop-color="#e11d74"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="#ffffff"/>
+
+  <!-- Líneas finas -->
+  <g fill="none" stroke-width="3" stroke-linecap="round">
+    <path d="M0 520 L330 190 Q380 140 440 140 H560" stroke="#f472b6"/>
+    <path d="M60 470 L360 170 Q400 130 450 130" stroke="#38bdf8" opacity=".8"/>
+    <path d="M1600 560 L1360 800 Q1320 840 1260 840 H1100" stroke="#38bdf8"/>
+    <path d="M1540 600 L1300 840" stroke="#f472b6" opacity=".7"/>
+    <path d="M1180 250 Q1140 290 1090 290 H1010 Q960 290 925 325 L860 390" stroke="#f472b6" opacity=".6"/>
+  </g>
+
+  <!-- Esquina superior izquierda -->
+  <g>
+    <rect x="-170" y="-90" width="520" height="150" rx="75" fill="url(#gAzul)" transform="rotate(45 90 -15)"/>
+    <rect x="270" y="-150" width="440" height="140" rx="70" fill="url(#gCeleste)" transform="rotate(45 490 -80)"/>
+    <circle cx="0" cy="250" r="125" fill="url(#gRosa)"/>
+    <rect x="560" y="-40" width="210" height="210" fill="url(#rejilla)" transform="rotate(45 665 65)" opacity=".9"/>
+  </g>
+
+  <!-- Esquina superior derecha -->
+  <g>
+    <rect x="1130" y="-70" width="760" height="210" rx="105" fill="url(#gCeleste)" transform="rotate(-45 1510 35)"/>
+    <rect x="780" y="-90" width="560" height="170" rx="85" fill="url(#gRosa)" transform="rotate(45 1060 -5)"/>
+    <rect x="1290" y="290" width="900" height="240" rx="120" fill="url(#gAzul)" transform="rotate(-45 1740 410)"/>
+    <rect x="1405" y="95" width="135" height="105" fill="url(#puntos)" transform="rotate(-45 1472 147)"/>
+  </g>
+
+  <!-- Esquina inferior izquierda -->
+  <g>
+    <rect x="-160" y="740" width="800" height="200" rx="100" fill="url(#gCeleste)" transform="rotate(-45 240 840)"/>
+    <rect x="-200" y="590" width="470" height="140" rx="70" fill="url(#gAzul)" transform="rotate(-45 35 660)"/>
+    <rect x="260" y="930" width="600" height="170" rx="85" fill="url(#gRosa)" transform="rotate(-45 560 1015)"/>
+    <rect x="-30" y="440" width="190" height="190" fill="url(#rejilla)" transform="rotate(-45 65 535)" opacity=".9"/>
+    <rect x="60" y="780" width="130" height="100" fill="url(#puntos)" transform="rotate(-45 125 830)"/>
+  </g>
+
+  <!-- Esquina inferior derecha -->
+  <g>
+    <rect x="1010" y="905" width="740" height="190" rx="95" fill="url(#gRosa)" transform="rotate(-45 1380 1000)"/>
+    <rect x="790" y="930" width="380" height="130" rx="65" fill="url(#gCeleste)" transform="rotate(-45 980 995)"/>
+    <rect x="1330" y="720" width="540" height="150" rx="75" fill="url(#gAzul)" transform="rotate(-45 1600 795)"/>
+    <rect x="880" y="800" width="190" height="190" fill="url(#rejillaClara)" transform="rotate(-45 975 895)" opacity=".9"/>
+  </g>
+</svg>

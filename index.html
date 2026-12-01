@@ -7,7 +7,8 @@
 <style>
   :root{--az:#1d4ed8;--vd:#15803d;--am:#b45309;--rj:#b91c1c;--gr:#64748b;--bd:#e2e8f0}
   *{box-sizing:border-box}
-  body{margin:0;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;color:#0f172a;background:#fff url(fondo.png) center/cover no-repeat fixed;min-height:100vh}
+  body{margin:0;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;color:#0f172a;background:#fff;min-height:100vh}
+  body::before{content:"";position:fixed;inset:0;z-index:-1;background:#fff url(fondo.svg) center/cover no-repeat}
   .proto{background:#fef3c7;color:#92400e;font-size:12px;text-align:center;padding:4px}
   header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--bd);background:rgba(255,255,255,.95)}
   header h1{font-size:16px;margin:0;color:var(--az);flex:1}

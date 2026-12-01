@@ -3,67 +3,103 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Control de Asistencia — Demostración</title>
+<title>Punto Express — Control de Asistencia</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<meta name="theme-color" content="#000000">
 <style>
-  /* Paleta: fondo #D5F3FF · texto #00047B · botón principal #005AFF · franjas #0059FF / #03047E · detalles #51B6F8 / #3A79C1 */
-  :root{--fondo:#D5F3FF;--navy:#00047B;--azul:#005AFF;--franja:#0059FF;--oscuro:#03047E;--cel:#51B6F8;--medio:#3A79C1;
-        --vd:#15803d;--am:#b45309;--rj:#b91c1c;--bd:#B7DDF3}
+  /* Marca Punto Express: verde #09844E · amarillo #FACB02 · negro #000000 */
+  :root{--fondo:#EAF6EE;--verde:#09844E;--verde-osc:#066B3F;--amarillo:#FACB02;--negro:#000;--texto:#10231A;
+        --vd:#09844E;--am:#b45309;--rj:#b91c1c;--bd:#CFE5D8;--medio:#3C7A5A}
   *{box-sizing:border-box}
   html{background:var(--fondo)}
-  body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;color:var(--navy);background:transparent}
+  body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;color:var(--texto);background:transparent}
   body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--fondo) url(fondo.svg) center/cover no-repeat}
-  a{color:var(--azul)}
-  header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px;background:#fff;border-bottom:3px solid var(--azul)}
-  .logo{height:36px;width:auto;display:block}
-  #modo{flex:1 1 auto;font-weight:500}
+  a{color:var(--verde-osc)}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:10px 16px;background:var(--negro);border-bottom:4px solid var(--amarillo);color:#fff}
+  .logo{height:44px;width:auto;display:block}
+  #modo{flex:1 1 auto;font-weight:500;color:#fff;opacity:.85;font-size:13px}
   select,input,button{font:inherit}
-  select,input{padding:8px;border:1px solid var(--medio);border-radius:8px;background:#fff;color:var(--navy)}
+  input[type=text],input[type=password],input[type=date],select{padding:10px;border:1px solid var(--medio);border-radius:8px;background:#fff;color:var(--texto)}
   main{flex:1 0 auto;width:100%;max-width:960px;margin:0 auto;padding:16px}
-  .card{border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px;background:#fff;overflow-x:auto}
+  .card{border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:16px;background:#fff;overflow-x:auto}
   .big{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  button{border:2px solid transparent;border-radius:12px;padding:18px;font-weight:700;color:#fff;background:var(--azul);cursor:pointer}
-  button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--cel);outline-offset:2px}
-  button.sec{background:#fff;color:var(--navy);border-color:var(--medio)}
-  button.az2{background:var(--oscuro)}
+  button{border:2px solid transparent;border-radius:12px;padding:18px;font-weight:700;color:#fff;background:var(--verde);cursor:pointer}
+  button:hover:not(:disabled){background:var(--verde-osc)}
+  button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--amarillo);outline-offset:2px}
+  button.sec{background:#fff;color:var(--texto);border-color:var(--verde)}
+  button.sec:hover:not(:disabled){background:#F1FAF4}
+  button.oscuro{background:var(--negro);color:var(--amarillo)}
+  button.oscuro:hover:not(:disabled){background:#1b1b1b}
+  header button.volver{background:transparent;color:#fff;border:2px solid var(--amarillo);padding:8px 14px;font-size:14px}
+  header button.volver:hover{background:rgba(250,203,2,.2)}
   button:disabled{opacity:.4;cursor:not-allowed}
-  .marcar{min-height:68px;font-size:18px;letter-spacing:.2px;box-shadow:0 2px 0 rgba(0,4,123,.25)}
+  .marcar{min-height:68px;font-size:18px;letter-spacing:.2px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
   .sm{padding:8px 12px;border-radius:8px;font-size:14px;font-weight:600}
-  .enlace-btn{display:inline-block;text-decoration:none;border:2px solid var(--medio);border-radius:8px;padding:8px 12px;font-size:14px;font-weight:600;background:#fff;color:var(--navy)}
+  .enlace-btn{display:inline-block;text-decoration:none;border:2px solid var(--verde);border-radius:8px;padding:8px 12px;font-size:14px;font-weight:600;background:#fff;color:var(--texto)}
   .enlace-btn.hidden{display:none}
   .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-  .kpi{border:1px solid var(--bd);border-radius:12px;padding:12px;background:#fff;border-top:4px solid var(--franja)}.kpi b{display:block;font-size:26px}
+  .kpi{border:1px solid var(--bd);border-radius:12px;padding:12px;background:#fff;border-top:4px solid var(--amarillo)}.kpi b{display:block;font-size:26px}
   table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:left}
-  th{color:var(--navy);border-bottom:2px solid var(--medio)}
+  th{color:var(--texto);border-bottom:2px solid var(--verde)}
   .b{padding:2px 8px;border-radius:99px;font-size:12px;color:#fff}.ok{background:var(--vd)}.warn{background:var(--am)}.bad{background:var(--rj)}.gris{background:var(--medio)}
-  dialog{border:0;border-radius:16px;max-width:460px;width:94%;padding:16px;background:#fff;color:var(--navy)}
-  dialog::backdrop{background:rgba(0,4,123,.55)}
+  dialog{border:0;border-radius:16px;max-width:460px;width:94%;padding:18px;background:#fff;color:var(--texto)}
+  dialog::backdrop{background:rgba(0,0,0,.6)}
   .cam{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:3/4}
   .cam video,.cam img{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
   .cam img{transform:none}
   .marco{position:absolute;inset:12% 18%;border:3px dashed #fff;border-radius:50%;opacity:.85;pointer-events:none}
-  .muted{color:rgba(0,4,123,.75);font-size:13px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .muted{color:rgba(16,35,26,.75);font-size:13px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .hidden{display:none}
-  .pie{flex-shrink:0;text-align:center;font-size:13px;color:var(--navy);padding:12px 16px;background:#fff;border-top:3px solid var(--azul)}
+  .pie{flex-shrink:0;text-align:center;font-size:13px;color:#fff;padding:12px 16px;background:var(--negro);border-top:4px solid var(--amarillo)}
+  /* Bienvenida */
+  .bienvenida{text-align:center;padding:22px 16px}
+  .logo-grande{width:min(340px,78vw);height:auto;display:block;margin:0 auto 6px}
+  .bienvenida h1{margin:6px 0 4px;font-size:26px}
+  .bienvenida p{margin:4px 0 14px;font-size:16px}
+  .usuarios{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;text-align:left}
+  .usuarios button.usuario{display:flex;align-items:center;gap:12px;padding:12px;background:#fff;color:var(--texto);border:2px solid var(--bd);border-radius:14px;font-weight:600;text-align:left;min-height:68px}
+  .usuarios button.usuario:hover{border-color:var(--verde);background:#F1FAF4}
+  .avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;background:var(--amarillo);color:#000;display:flex;align-items:center;justify-content:center;font-weight:800}
+  .usuario .nom{display:block;font-size:14px;line-height:1.25}.usuario small{display:block;font-weight:500;color:rgba(16,35,26,.7)}
+  .admin-link{text-align:center;margin:0 0 8px}
+  .admin-link button{background:transparent;color:var(--texto);border:0;padding:8px 12px;font-size:14px;text-decoration:underline;font-weight:600}
+  .admin-link button:hover:not(:disabled){background:rgba(255,255,255,.6)}
+  /* Clave */
+  #c-input{width:100%;font-size:20px;letter-spacing:2px;text-transform:uppercase}
+  .check{display:flex;gap:8px;align-items:flex-start;margin:10px 0;font-size:13px}
+  .check input{margin-top:3px}
+  .error{color:var(--rj);min-height:1.2em;margin:6px 0;font-size:14px;font-weight:600}
   @media (max-width:520px){.big{grid-template-columns:1fr}.marcar{min-height:76px;font-size:20px}}
 </style>
 </head>
 <body>
 <header>
-  <img class="logo" src="logo.png" alt="Control de Asistencia" width="203" height="36">
-  <span class="muted" id="modo"></span>
-  <select id="vista"><option value="trabajador">Portal del trabajador</option><option value="admin">Panel administrativo</option></select>
+  <img class="logo" src="logo-header.png" alt="Punto Express" width="104" height="44">
+  <span id="modo"></span>
+  <button class="volver hidden" id="b-volver">Cambiar usuario</button>
 </header>
 <main>
-<section id="v-trab">
+<section id="v-inicio">
+  <div class="card bienvenida">
+    <img class="logo-grande" src="logo-circular.png" alt="Punto Express — Smart &amp; Snacks" width="760" height="542">
+    <h1>¡Bienvenido/a!</h1>
+    <p>Selecciona tu usuario para registrar tu <b>ingreso</b> y tu <b>salida</b>.</p>
+    <div class="usuarios" id="lista-usuarios"></div>
+    <p class="muted" style="margin-top:12px">Te pediremos tu clave personal.</p>
+  </div>
+  <p class="admin-link"><button id="b-admin">Acceso administrador</button></p>
+</section>
+
+<section id="v-trab" class="hidden">
   <div class="card">
-    <div class="row"><select id="usuario"></select><span class="muted" id="reloj"></span></div>
-    <h2 id="t-nombre" style="margin:12px 0 0"></h2>
+    <div class="muted" id="reloj"></div>
+    <h2 id="t-nombre" style="margin:6px 0 0"></h2>
     <div class="muted" id="t-datos"></div>
     <p id="t-estado"></p>
     <p><button class="sm" id="b-login">Ingresar con mi clave</button></p>
     <div class="big">
       <button class="marcar" id="b-ing">Marcar INGRESO</button>
-      <button class="marcar az2" id="b-sal">Marcar SALIDA</button>
+      <button class="marcar oscuro" id="b-sal">Marcar SALIDA</button>
     </div>
   </div>
   <div class="card"><b>Mi historial</b><table id="t-hist"></table></div>
@@ -79,13 +115,23 @@
     <button class="sm" id="b-csv">Exportar CSV</button>
     <button class="sm sec" id="b-reset">Borrar datos de prueba</button>
   </div>
-  <div id="aviso" style="color:#b91c1c;margin-bottom:8px"></div>
+  <div id="aviso" style="color:#b91c1c;margin-bottom:8px;font-weight:600"></div>
   <div class="kpis" id="kpis"></div>
   <div class="card" style="margin-top:16px"><table id="a-tabla"></table></div>
 </section>
 </main>
 <footer class="pie">Creado por <b>Jorge Panana</b> · © 2026 Jorge Panana. Todos los derechos reservados.</footer>
 
+<dialog id="dlg-clave">
+  <form id="f-clave" autocomplete="off">
+    <h3 id="c-titulo" style="margin:0 0 4px"></h3>
+    <p class="muted" id="c-sub" style="margin:0 0 10px"></p>
+    <input type="password" id="c-input" autocomplete="current-password" autocapitalize="characters" spellcheck="false" placeholder="Tu clave" aria-label="Clave">
+    <label class="check" id="c-recordar-fila"><input type="checkbox" id="c-recordar"> <span>Recordar en este dispositivo (solo si es tu teléfono personal)</span></label>
+    <p class="error" id="c-error" role="alert"></p>
+    <div class="row"><button class="sm" type="submit">Entrar</button><button class="sm sec" type="button" id="c-x">Cancelar</button></div>
+  </form>
+</dialog>
 <dialog id="dlg">
   <h3 id="d-titulo" style="margin-top:0"></h3>
   <div class="cam"><video id="video" autoplay playsinline muted></video><img id="foto" class="hidden" alt="Foto"><div class="marco" id="marco"></div></div>
@@ -98,6 +144,6 @@
   </div>
 </dialog>
 <dialog id="det"><div id="det-c"></div><div class="row" style="margin-top:12px"><button class="sm sec" onclick="det.close()">Cerrar</button></div></dialog>
-<script src="app.js?v=20261201f"></script>
+<script src="app.js?v=20261201g"></script>
 </body>
 </html>

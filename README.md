@@ -1,4 +1,4 @@
-# Control de Asistencia
+# Punto Express — Control de Asistencia
 
 Creado por Jorge Panana.
 

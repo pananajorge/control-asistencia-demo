@@ -191,7 +191,7 @@ async function confirmar() {
   const ubi = evaluarUbicacion(gps);
   const tipo = tipoActual;
   const reg = {
-    id: 'MRC-' + nonce, trabajadorId: t.id, nombres: t.nombres, cargo: t.cargo, proyectoId: DB.proyecto.id, tipo,
+    id: 'MRC-' + nonce, trabajadorId: t.id, nombres: t.nombres, cargo: t.cargo, tipo,
     ts: ahora.toISOString(), fechaJornada: fechaJornada(ahora, t, tipo),
     minTardanza: tipo === 'INGRESO' ? tardanza(ahora, t) : 0,
     lat: gps?.lat ?? null, lng: gps?.lng ?? null, precisionM: gps?.precisionM ?? null,

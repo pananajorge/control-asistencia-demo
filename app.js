@@ -256,12 +256,10 @@ function pintarAdmin() {
   $('kpis').innerHTML = f
     ? kpi(activos, 'Trabajadores activos') + kpi(jornadas, 'Presentes') + kpi(activos - jornadas, 'Sin marcación (¹)') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Marcaciones sin salida') + kpi(Math.round((jornadas / activos) * 100) + '%', '% asistencia (presentes/activos)')
     : kpi(del.length, 'Marcaciones (todas las fechas)') + kpi(jornadas, 'Jornadas con marcación') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Jornadas sin salida');
-  const p = DB.proyecto.punto;
   if (hojaUrl) { $('a-hoja').href = hojaUrl; $('a-hoja').classList.remove('hidden'); }
-  $('sede-info').textContent = `Sede: ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)} · radio ${p.radioM} m`;
-  $('a-tabla').innerHTML = '<tr><th>Fecha</th><th>Trabajador</th><th>Cargo</th><th>Tipo</th><th>Hora</th><th>Distancia</th><th>Dirección (aprox.)</th><th>Mapa</th><th>Validación</th><th></th></tr>' +
-    (del.map((m) => `<tr><td>${esc(m.fechaJornada)}</td><td>${esc(m.nombres)}</td><td>${esc(cargoDe(m))}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${m.distM ?? '—'} m</td><td>${esc(m.direccion) || '<span class="muted">—</span>'}</td><td>${enlaceMapa(m)}</td><td><span class="b ${m.validacion === 'CONFORME' ? 'ok' : 'warn'}">${esc(m.validacion)}</span></td><td><button class="sm sec" data-id="${esc(m.id)}">Ver</button></td></tr>`).join('') || '<tr><td colspan="10" class="muted">Sin marcaciones' + (f ? ' en esta fecha. Pulsa “Ver todas las fechas”.' : '.') + '</td></tr>') +
-    '<tr><td colspan="10" class="muted">¹ En el sistema real “ausente” solo aplica a quien estaba programado ese día.</td></tr>';
+  $('a-tabla').innerHTML = '<tr><th>Fecha</th><th>Trabajador</th><th>Cargo</th><th>Tipo</th><th>Hora</th><th>Dirección (aprox.)</th><th>Mapa</th><th>Validación</th><th></th></tr>' +
+    (del.map((m) => `<tr><td>${esc(m.fechaJornada)}</td><td>${esc(m.nombres)}</td><td>${esc(cargoDe(m))}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${esc(m.direccion) || '<span class="muted">—</span>'}</td><td>${enlaceMapa(m)}</td><td><span class="b ${m.validacion === 'CONFORME' ? 'ok' : 'warn'}">${esc(m.validacion)}</span></td><td><button class="sm sec" data-id="${esc(m.id)}">Ver</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted">Sin marcaciones' + (f ? ' en esta fecha. Pulsa “Ver todas las fechas”.' : '.') + '</td></tr>') +
+    '<tr><td colspan="9" class="muted">¹ En el sistema real “ausente” solo aplica a quien estaba programado ese día.</td></tr>';
   $('a-tabla').querySelectorAll('button[data-id]').forEach((b) => b.onclick = () => detalle(b.dataset.id));
 }
 async function detalle(id) {
@@ -269,7 +267,7 @@ async function detalle(id) {
   $('det-c').innerHTML = `<h3 style="margin-top:0">${esc(m.nombres)}</h3>
     <div id="det-foto" class="muted">Cargando foto…</div>
     <p>${esc(m.tipo)} · ${esc(m.ts)} (UTC)<br>Hora Lima: ${hhmm(new Date(m.ts))} · Jornada ${esc(m.fechaJornada)}<br>
-    Lat/Lng: ${m.lat ?? '—'}, ${m.lng ?? '—'} · precisión ${m.precisionM ?? '—'} m · ${enlaceMapa(m)}<br>Dirección aprox.: ${esc(m.direccion) || '—'}<br>Distancia a la sede: ${m.distM ?? '—'} m<br>ID ${esc(m.id)}</p>`;
+    Lat/Lng: ${m.lat ?? '—'}, ${m.lng ?? '—'} · precisión ${m.precisionM ?? '—'} m · ${enlaceMapa(m)}<br>Dirección aprox.: ${esc(m.direccion) || '—'}<br>ID ${esc(m.id)}</p>`;
   $('det').showModal();
   const ponerFoto = (src) => { $('det-foto').outerHTML = `<img src="${src}" style="width:100%;border-radius:12px" alt="Evidencia">`; };
   if (m.foto) return ponerFoto(m.foto);
@@ -278,7 +276,7 @@ async function detalle(id) {
   } else $('det-foto').textContent = 'Sin foto.';
 }
 function exportarCSV() {
-  const cab = ['id', 'trabajadorId', 'nombres', 'cargo', 'tipo', 'ts_utc', 'fechaJornada', 'minTardanza', 'lat', 'lng', 'precisionM', 'distM', 'direccion', 'validacion'];
+  const cab = ['id', 'trabajadorId', 'nombres', 'cargo', 'tipo', 'ts_utc', 'fechaJornada', 'minTardanza', 'lat', 'lng', 'precisionM', 'direccion', 'validacion'];
   const celda = (v) => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
   const filas = DB.marcaciones.map((m) => cab.map((k) => celda(k === 'ts_utc' ? m.ts : k === 'cargo' ? cargoDe(m) : m[k])).join(','));
   const url = URL.createObjectURL(new Blob(['﻿' + [cab.join(','), ...filas].join('\r\n')], { type: 'text/csv' }));
@@ -340,13 +338,6 @@ $('b-claves').onclick = gestionarClaves;
 $('b-reset').onclick = () => {
   if (REMOTO) return alert('En modo compartido los registros viven en la hoja de Google Sheets del administrador.');
   if (confirm('¿Borrar todas las marcaciones de prueba?')) { DB.marcaciones = []; guardar(); pintarAdmin(); }
-};
-$('b-sede').onclick = async () => {
-  const g = await obtenerGPS();
-  if (g.error) return alert('No se pudo obtener la ubicación: ' + g.error);
-  const punto = { lat: g.lat, lng: g.lng, radioM: DB.proyecto.punto.radioM };
-  try { if (REMOTO) await api('setSede', { punto }); } catch (e) { return alert('No se pudo guardar la sede: ' + e.message); }
-  DB.proyecto.punto = punto; guardar(); pintarAdmin();
 };
 setInterval(() => { $('reloj').textContent = 'Hora Lima: ' + lima(new Date()).toISOString().slice(11, 19); }, 1000);
 if (REMOTO) setInterval(() => { if (!dlg.open && !document.hidden) refrescar(); }, 30000);

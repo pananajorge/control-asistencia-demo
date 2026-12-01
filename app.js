@@ -68,7 +68,7 @@ async function sincronizar() {
   const adm = $('vista').value === 'admin';
   try {
     const j = await api(adm ? 'list' : 'miHistorial');
-    DB.marcaciones = j.marcaciones;
+    DB.marcaciones = j.marcaciones.map(normalizarMarcacion);
     if (j.sede) DB.proyecto.punto = j.sede;
     if (!adm) sesionOk = true;
     $('modo').textContent = 'Compartido · actualizado ' + lima(new Date()).toISOString().slice(11, 19);
@@ -112,6 +112,15 @@ function evaluarUbicacion(c) {
   if (c.precisionM > DB.proyecto.precisionMaxM) return { estado: 'UBICACION_IMPRECISA', dist };
   return { estado: dist <= DB.proyecto.punto.radioM ? 'DENTRO_DE_ZONA' : 'FUERA_DE_ZONA', dist };
 }
+// Normaliza lo que llega de la hoja: fechas como texto AAAA-MM-DD, hora en ISO y validación CONFORME
+const normalizarMarcacion = (m) => {
+  const comoFecha = (x) => (typeof x === 'string' && !/^\d{4}-\d{2}-\d{2}/.test(x) && !isNaN(new Date(x)) ? new Date(x) : null);
+  const f = comoFecha(m.fechaJornada); if (f) m.fechaJornada = fechaLima(f);
+  const t = comoFecha(m.ts); if (t) m.ts = t.toISOString();
+  m.validacion = 'CONFORME';
+  return m;
+};
+const cargoDe = (m) => (DB.trabajadores.find((t) => t.id === m.trabajadorId) || {}).cargo || m.cargo || '—';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const enlaceMapa = (m) => (m.lat != null && m.lng != null ? `<a href="https://www.google.com/maps?q=${Number(m.lat)},${Number(m.lng)}" target="_blank" rel="noopener">Ver en mapa</a>` : '—');
 
@@ -214,7 +223,7 @@ async function confirmar() {
     minTardanza: tipo === 'INGRESO' ? tardanza(ahora, t) : 0,
     lat: gps?.lat ?? null, lng: gps?.lng ?? null, precisionM: gps?.precisionM ?? null,
     distM: ubi.dist, estadoUbicacion: ubi.estado, fueraVentana: fueraVentana(ahora, t),
-    validacion: ubi.estado === 'DENTRO_DE_ZONA' && !fueraVentana(ahora, t) ? 'CONFORME' : 'OBSERVADO',
+    validacion: 'CONFORME',
   };
   try {
     if (REMOTO) {
@@ -245,16 +254,15 @@ function pintarAdmin() {
   const jornadas = Object.keys(porT).length;
   const tard = del.filter((m) => m.tipo === 'INGRESO' && m.minTardanza > 0).length;
   const sinSalida = Object.values(porT).filter((a) => a.slice().sort((x, y) => x.ts.localeCompare(y.ts)).pop().tipo === 'INGRESO').length;
-  const fuera = del.filter((m) => m.estadoUbicacion !== 'DENTRO_DE_ZONA').length;
   const activos = DB.trabajadores.length;
   const kpi = (n, t) => `<div class="kpi"><b>${n}</b>${t}</div>`;
   $('kpis').innerHTML = f
-    ? kpi(activos, 'Trabajadores activos') + kpi(jornadas, 'Presentes') + kpi(activos - jornadas, 'Sin marcación (¹)') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Marcaciones sin salida') + kpi(fuera, 'Observadas (ubicación)') + kpi(Math.round((jornadas / activos) * 100) + '%', '% asistencia (presentes/activos)')
-    : kpi(del.length, 'Marcaciones (todas las fechas)') + kpi(jornadas, 'Jornadas con marcación') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Jornadas sin salida') + kpi(fuera, 'Observadas (ubicación)');
+    ? kpi(activos, 'Trabajadores activos') + kpi(jornadas, 'Presentes') + kpi(activos - jornadas, 'Sin marcación (¹)') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Marcaciones sin salida') + kpi(Math.round((jornadas / activos) * 100) + '%', '% asistencia (presentes/activos)')
+    : kpi(del.length, 'Marcaciones (todas las fechas)') + kpi(jornadas, 'Jornadas con marcación') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Jornadas sin salida');
   const p = DB.proyecto.punto;
   $('sede-info').textContent = `Sede: ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)} · radio ${p.radioM} m`;
-  $('a-tabla').innerHTML = '<tr><th>Fecha</th><th>Trabajador</th><th>Tipo</th><th>Hora</th><th>Ubicación</th><th>Distancia</th><th>Dirección (aprox.)</th><th>Mapa</th><th>Validación</th><th></th></tr>' +
-    (del.map((m) => `<tr><td>${esc(m.fechaJornada)}</td><td>${esc(m.nombres)}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${badgeUbi(m.estadoUbicacion)}</td><td>${m.distM ?? '—'} m</td><td>${esc(m.direccion) || '<span class="muted">—</span>'}</td><td>${enlaceMapa(m)}</td><td><span class="b ${m.validacion === 'CONFORME' ? 'ok' : 'warn'}">${esc(m.validacion)}</span></td><td><button class="sm sec" data-id="${esc(m.id)}">Ver</button></td></tr>`).join('') || '<tr><td colspan="10" class="muted">Sin marcaciones' + (f ? ' en esta fecha. Pulsa “Ver todas las fechas”.' : '.') + '</td></tr>') +
+  $('a-tabla').innerHTML = '<tr><th>Fecha</th><th>Trabajador</th><th>Cargo</th><th>Tipo</th><th>Hora</th><th>Distancia</th><th>Dirección (aprox.)</th><th>Mapa</th><th>Validación</th><th></th></tr>' +
+    (del.map((m) => `<tr><td>${esc(m.fechaJornada)}</td><td>${esc(m.nombres)}</td><td>${esc(cargoDe(m))}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${m.distM ?? '—'} m</td><td>${esc(m.direccion) || '<span class="muted">—</span>'}</td><td>${enlaceMapa(m)}</td><td><span class="b ${m.validacion === 'CONFORME' ? 'ok' : 'warn'}">${esc(m.validacion)}</span></td><td><button class="sm sec" data-id="${esc(m.id)}">Ver</button></td></tr>`).join('') || '<tr><td colspan="10" class="muted">Sin marcaciones' + (f ? ' en esta fecha. Pulsa “Ver todas las fechas”.' : '.') + '</td></tr>') +
     '<tr><td colspan="10" class="muted">¹ En el sistema real “ausente” solo aplica a quien estaba programado ese día.</td></tr>';
   $('a-tabla').querySelectorAll('button[data-id]').forEach((b) => b.onclick = () => detalle(b.dataset.id));
 }
@@ -263,7 +271,7 @@ async function detalle(id) {
   $('det-c').innerHTML = `<h3 style="margin-top:0">${esc(m.nombres)}</h3>
     <div id="det-foto" class="muted">Cargando foto…</div>
     <p>${esc(m.tipo)} · ${esc(m.ts)} (UTC)<br>Hora Lima: ${hhmm(new Date(m.ts))} · Jornada ${esc(m.fechaJornada)}<br>
-    Lat/Lng: ${m.lat ?? '—'}, ${m.lng ?? '—'} · precisión ${m.precisionM ?? '—'} m · ${enlaceMapa(m)}<br>Dirección aprox.: ${esc(m.direccion) || '—'}<br>Distancia a la sede: ${m.distM ?? '—'} m<br>${badgeUbi(m.estadoUbicacion)} · ID ${esc(m.id)}</p>`;
+    Lat/Lng: ${m.lat ?? '—'}, ${m.lng ?? '—'} · precisión ${m.precisionM ?? '—'} m · ${enlaceMapa(m)}<br>Dirección aprox.: ${esc(m.direccion) || '—'}<br>Distancia a la sede: ${m.distM ?? '—'} m<br>ID ${esc(m.id)}</p>`;
   $('det').showModal();
   const ponerFoto = (src) => { $('det-foto').outerHTML = `<img src="${src}" style="width:100%;border-radius:12px" alt="Evidencia">`; };
   if (m.foto) return ponerFoto(m.foto);
@@ -272,9 +280,9 @@ async function detalle(id) {
   } else $('det-foto').textContent = 'Sin foto.';
 }
 function exportarCSV() {
-  const cab = ['id', 'trabajadorId', 'nombres', 'tipo', 'ts_utc', 'fechaJornada', 'minTardanza', 'lat', 'lng', 'precisionM', 'distM', 'estadoUbicacion', 'validacion'];
+  const cab = ['id', 'trabajadorId', 'nombres', 'cargo', 'tipo', 'ts_utc', 'fechaJornada', 'minTardanza', 'lat', 'lng', 'precisionM', 'distM', 'direccion', 'validacion'];
   const celda = (v) => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-  const filas = DB.marcaciones.map((m) => cab.map((k) => celda(k === 'ts_utc' ? m.ts : m[k])).join(','));
+  const filas = DB.marcaciones.map((m) => cab.map((k) => celda(k === 'ts_utc' ? m.ts : k === 'cargo' ? cargoDe(m) : m[k])).join(','));
   const url = URL.createObjectURL(new Blob(['﻿' + [cab.join(','), ...filas].join('\r\n')], { type: 'text/csv' }));
   Object.assign(document.createElement('a'), { href: url, download: 'marcaciones_prototipo.csv' }).click();
   URL.revokeObjectURL(url);

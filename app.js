@@ -56,7 +56,11 @@ async function sincronizar() {
     DB.marcaciones = j.marcaciones;
     if (j.sede) DB.proyecto.punto = j.sede;
     $('modo').textContent = 'Compartido · actualizado ' + lima(new Date()).toISOString().slice(11, 19);
-  } catch (e) { $('modo').textContent = 'Sin conexión con el servidor: ' + e.message; }
+    $('aviso').textContent = '';
+  } catch (e) {
+    $('modo').textContent = 'Sin conexión con el servidor';
+    $('aviso').textContent = 'No se pudieron cargar los registros del servidor: ' + e.message;
+  }
 }
 
 // ---- dominio ----
@@ -198,21 +202,23 @@ async function confirmar() {
 
 // ---- vista admin ----
 function pintarAdmin() {
-  const f = $('f-fecha').value;
-  const del = DB.marcaciones.filter((m) => m.fechaJornada === f).sort((a, b) => a.ts.localeCompare(b.ts));
-  const porT = {}; del.forEach((m) => { (porT[m.trabajadorId] ||= []).push(m); });
-  const presentes = Object.keys(porT).length;
+  const f = $('f-fecha').value; // vacío = todas las fechas
+  const del = DB.marcaciones.filter((m) => !f || m.fechaJornada === f).sort((a, b) => b.ts.localeCompare(a.ts));
+  const porT = {}; del.forEach((m) => { (porT[m.trabajadorId + '|' + m.fechaJornada] ||= []).push(m); });
+  const jornadas = Object.keys(porT).length;
   const tard = del.filter((m) => m.tipo === 'INGRESO' && m.minTardanza > 0).length;
-  const sinSalida = Object.values(porT).filter((a) => a[a.length - 1].tipo === 'INGRESO').length;
+  const sinSalida = Object.values(porT).filter((a) => a.slice().sort((x, y) => x.ts.localeCompare(y.ts)).pop().tipo === 'INGRESO').length;
   const fuera = del.filter((m) => m.estadoUbicacion !== 'DENTRO_DE_ZONA').length;
   const activos = DB.trabajadores.length;
   const kpi = (n, t) => `<div class="kpi"><b>${n}</b>${t}</div>`;
-  $('kpis').innerHTML = kpi(activos, 'Trabajadores activos') + kpi(presentes, 'Presentes') + kpi(activos - presentes, 'Sin marcación (¹)') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Marcaciones sin salida') + kpi(fuera, 'Observadas (ubicación)') + kpi(Math.round((presentes / activos) * 100) + '%', '% asistencia (presentes/activos)');
+  $('kpis').innerHTML = f
+    ? kpi(activos, 'Trabajadores activos') + kpi(jornadas, 'Presentes') + kpi(activos - jornadas, 'Sin marcación (¹)') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Marcaciones sin salida') + kpi(fuera, 'Observadas (ubicación)') + kpi(Math.round((jornadas / activos) * 100) + '%', '% asistencia (presentes/activos)')
+    : kpi(del.length, 'Marcaciones (todas las fechas)') + kpi(jornadas, 'Jornadas con marcación') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Jornadas sin salida') + kpi(fuera, 'Observadas (ubicación)');
   const p = DB.proyecto.punto;
   $('sede-info').textContent = `Sede: ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)} · radio ${p.radioM} m`;
-  $('a-tabla').innerHTML = '<tr><th>Trabajador</th><th>Tipo</th><th>Hora</th><th>Ubicación</th><th>Distancia</th><th>Mapa</th><th>Validación</th><th></th></tr>' +
-    (del.map((m) => `<tr><td>${esc(m.nombres)}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${badgeUbi(m.estadoUbicacion)}</td><td>${m.distM ?? '—'} m</td><td>${enlaceMapa(m)}</td><td><span class="b ${m.validacion === 'CONFORME' ? 'ok' : 'warn'}">${esc(m.validacion)}</span></td><td><button class="sm sec" data-id="${esc(m.id)}">Ver</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Sin marcaciones en esta fecha.</td></tr>') +
-    '<tr><td colspan="8" class="muted">¹ En el sistema real “ausente” solo aplica a quien estaba programado ese día.</td></tr>';
+  $('a-tabla').innerHTML = '<tr><th>Fecha</th><th>Trabajador</th><th>Tipo</th><th>Hora</th><th>Ubicación</th><th>Distancia</th><th>Mapa</th><th>Validación</th><th></th></tr>' +
+    (del.map((m) => `<tr><td>${esc(m.fechaJornada)}</td><td>${esc(m.nombres)}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${badgeUbi(m.estadoUbicacion)}</td><td>${m.distM ?? '—'} m</td><td>${enlaceMapa(m)}</td><td><span class="b ${m.validacion === 'CONFORME' ? 'ok' : 'warn'}">${esc(m.validacion)}</span></td><td><button class="sm sec" data-id="${esc(m.id)}">Ver</button></td></tr>`).join('') || '<tr><td colspan="9" class="muted">Sin marcaciones' + (f ? ' en esta fecha. Pulsa “Ver todas las fechas”.' : '.') + '</td></tr>') +
+    '<tr><td colspan="9" class="muted">¹ En el sistema real “ausente” solo aplica a quien estaba programado ese día.</td></tr>';
   $('a-tabla').querySelectorAll('button[data-id]').forEach((b) => b.onclick = () => detalle(b.dataset.id));
 }
 async function detalle(id) {
@@ -257,7 +263,8 @@ $('d-rep').onclick = () => { fotoData = null; $('foto').classList.add('hidden');
 $('d-ok').onclick = confirmar;
 $('d-x').onclick = () => { cerrarCamara(); dlg.close(); };
 dlg.addEventListener('close', cerrarCamara);
-$('f-fecha').value = fechaLima(new Date()); $('f-fecha').onchange = pintarAdmin;
+$('f-fecha').value = ''; $('f-fecha').onchange = pintarAdmin; // por defecto: todas las fechas
+$('b-todas').onclick = () => { $('f-fecha').value = ''; pintarAdmin(); };
 $('b-csv').onclick = exportarCSV;
 $('b-act').onclick = refrescar;
 $('b-reset').onclick = () => {

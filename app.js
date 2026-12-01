@@ -14,6 +14,16 @@ const DB = JSON.parse(localStorage.getItem(KEY) || 'null') || {
   ],
   marcaciones: [],
 };
+// Trabajadores añadidos (cargo por definir, horario diurno 08:00–17:00). Se fusionan por id
+// para que también aparezcan en navegadores que ya tenían datos guardados.
+[
+  ['TRB0003', 'Pedro Acero'], ['TRB0004', 'Adolfo Araoz'], ['TRB0005', 'Jorge Panana'],
+  ['TRB0006', 'Pedro Gutierrez'], ['TRB0007', 'Carlos Perez'], ['TRB0008', 'Marina Yaranga'],
+].forEach(([id, nombres]) => {
+  if (!DB.trabajadores.some((t) => t.id === id)) {
+    DB.trabajadores.push({ id, nombres, cargo: 'Por definir', inicioMin: 480, finMin: 1020, tol: 10 });
+  }
+});
 const guardar = () => {
   try { localStorage.setItem(KEY, JSON.stringify(DB)); return true; } catch { return false; }
 };

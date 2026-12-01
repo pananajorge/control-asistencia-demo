@@ -35,7 +35,7 @@
 <body>
 <div class="proto">PROTOTIPO — datos ficticios guardados solo en este navegador. La hora es la del dispositivo (en el sistema real será la del servidor).</div>
 <header>
-  <h1>Control de Asistencia</h1>
+  <h1>Control de Asistencia <small class="muted" id="modo" style="font-weight:400"></small></h1>
   <select id="vista"><option value="trabajador">Portal del trabajador</option><option value="admin">Panel administrativo</option></select>
 </header>
 <main>
@@ -58,6 +58,7 @@
     <label>Fecha <input type="date" id="f-fecha"></label>
     <button class="sm sec" id="b-sede">Usar mi ubicación actual como sede del proyecto</button>
     <span class="muted" id="sede-info"></span>
+    <button class="sm" id="b-act">Actualizar</button>
     <button class="sm" id="b-csv">Exportar CSV</button>
     <button class="sm sec" id="b-reset">Borrar datos de prueba</button>
   </div>

@@ -1,38 +1,63 @@
 'use strict';
-// PROTOTIPO: la lógica de geo/jornada es un port de shared/domain (probado con node --test).
-// Persistencia en localStorage (SIMULADA; el sistema real usa Firestore + Cloud Functions + Drive).
+// PROTOTIPO. La lógica de geo/jornada es un port de shared/domain (probado con node --test).
+// Con API vacía: modo LOCAL (datos solo en este navegador).
+// Con API configurada: modo COMPARTIDO (Google Sheets + Drive vía Apps Script, hora oficial del servidor).
+const API = 'https://script.google.com/macros/s/AKfycbwXOa0LKFg3Syfyj8jONde2aOLn1nk6IqlN6RZJdCgDrakQg4H27J_27uR6qvmfIlNU/exec'; // URL de la aplicación web de Apps Script; se completa tras desplegarla
 
 const $ = (id) => document.getElementById(id);
 const OFFSET_LIMA_MIN = -300;
 const KEY = 'ctrlasis_proto_v1';
+const REMOTO = !!API;
 
 const DB = JSON.parse(localStorage.getItem(KEY) || 'null') || {
   proyecto: { id: 'PRY001', nombre: 'Proyecto Demo Lima', punto: { lat: -12.0464, lng: -77.0428, radioM: 150 }, precisionMaxM: 100 },
-  trabajadores: [
-    { id: 'TRB0001', nombres: 'PÉREZ GARCÍA, ANA (ficticio)', cargo: 'Asistente administrativa', inicioMin: 480, finMin: 1020, tol: 10 },
-    { id: 'TRB0002', nombres: 'QUISPE RAMOS, LUIS (ficticio)', cargo: 'Operario', inicioMin: 1320, finMin: 360, tol: 10 },
-  ],
+  trabajadores: [],
   marcaciones: [],
 };
-// Retira los trabajadores ficticios iniciales (también de datos ya guardados en el navegador).
+// Trabajadores (horario variable: asistencia entre 07:00 y 18:00; sin tardanza). Se fusionan por id.
 const FICTICIOS = ['TRB0001', 'TRB0002'];
 DB.trabajadores = DB.trabajadores.filter((t) => !FICTICIOS.includes(t.id));
-DB.marcaciones = DB.marcaciones.filter((m) => !FICTICIOS.includes(m.trabajadorId)); // sus marcaciones de prueba también
-// Trabajadores añadidos (cargo por definir, horario diurno 08:00–17:00). Se fusionan por id
-// para que también aparezcan en navegadores que ya tenían datos guardados.
+DB.marcaciones = DB.marcaciones.filter((m) => !FICTICIOS.includes(m.trabajadorId));
 [
   ['TRB0003', 'Pedro Acero'], ['TRB0004', 'Adolfo Araoz'], ['TRB0005', 'Jorge Panana'],
   ['TRB0006', 'Pedro Gutierrez'], ['TRB0007', 'Carlos Perez'], ['TRB0008', 'Marina Yaranga'],
 ].forEach(([id, nombres]) => {
-  // Horario variable: se considera asistencia entre 07:00 y 18:00; sin tardanza.
   const cfg = { variable: true, inicioMin: 420, finMin: 1080, tol: 0 };
   const t = DB.trabajadores.find((x) => x.id === id);
-  if (t) Object.assign(t, cfg); // actualiza datos ya guardados en el navegador
-  else DB.trabajadores.push({ id, nombres, cargo: 'Por definir', ...cfg });
+  if (t) Object.assign(t, cfg); else DB.trabajadores.push({ id, nombres, cargo: 'Por definir', ...cfg });
 });
 const guardar = () => {
-  try { localStorage.setItem(KEY, JSON.stringify(DB)); return true; } catch { return false; }
+  try {
+    const copia = REMOTO ? { ...DB, marcaciones: [] } : DB; // en modo compartido la verdad está en el servidor
+    localStorage.setItem(KEY, JSON.stringify(copia)); return true;
+  } catch { return false; }
 };
+
+// ---- comunicación con el servidor (modo compartido) ----
+async function api(action, datos = {}) {
+  let clave = localStorage.getItem('ctrlasis_clave');
+  if (!clave) {
+    clave = prompt('Clave de acceso del sistema (te la entrega el administrador):');
+    if (!clave) throw new Error('Se requiere la clave de acceso.');
+  }
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify({ clave, action, ...datos }) });
+  const j = await r.json();
+  if (!j.ok) {
+    if (j.error === 'clave') { localStorage.removeItem('ctrlasis_clave'); throw new Error('Clave incorrecta.'); }
+    throw new Error(j.error || 'Error del servidor');
+  }
+  localStorage.setItem('ctrlasis_clave', clave);
+  return j;
+}
+async function sincronizar() {
+  if (!REMOTO) return;
+  try {
+    const j = await api('list');
+    DB.marcaciones = j.marcaciones;
+    if (j.sede) DB.proyecto.punto = j.sede;
+    $('modo').textContent = 'Compartido · actualizado ' + lima(new Date()).toISOString().slice(11, 19);
+  } catch (e) { $('modo').textContent = 'Sin conexión con el servidor: ' + e.message; }
+}
 
 // ---- dominio ----
 const aRad = (g) => (g * Math.PI) / 180;
@@ -54,7 +79,7 @@ function fechaJornada(d, t, tipo) {
 }
 const fueraVentana = (d, t) => !!t.variable && (minDia(d) < t.inicioMin || minDia(d) > t.finMin);
 function tardanza(d, t) {
-  if (t.variable) return 0; // horario variable: no hay tardanza
+  if (t.variable) return 0;
   let r = minDia(d) - t.inicioMin;
   if (t.finMin <= t.inicioMin && r < -720) r += 1440;
   return r > t.tol ? r : 0;
@@ -65,6 +90,8 @@ function evaluarUbicacion(c) {
   if (c.precisionM > DB.proyecto.precisionMaxM) return { estado: 'UBICACION_IMPRECISA', dist };
   return { estado: dist <= DB.proyecto.punto.radioM ? 'DENTRO_DE_ZONA' : 'FUERA_DE_ZONA', dist };
 }
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const enlaceMapa = (m) => (m.lat != null && m.lng != null ? `<a href="https://www.google.com/maps?q=${Number(m.lat)},${Number(m.lng)}" target="_blank" rel="noopener">Ver en mapa</a>` : '—');
 
 // ---- vista trabajador ----
 let usuarioId = DB.trabajadores[0].id;
@@ -78,20 +105,20 @@ function pintarTrab() {
   const h = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   $('t-datos').textContent = `${t.cargo} · ${DB.proyecto.nombre} · ${t.variable ? 'Horario variable' : 'Horario'} ${h(t.inicioMin)}–${h(t.finMin)}${t.finMin <= t.inicioMin ? ' (nocturno)' : ''} · ${hoy}`;
   $('t-estado').innerHTML = ult
-    ? `Última marcación: <b>${ult.tipo}</b> a las ${hhmm(new Date(ult.ts))} (${ult.fechaJornada})`
+    ? `Última marcación: <b>${esc(ult.tipo)}</b> a las ${hhmm(new Date(ult.ts))} (${esc(ult.fechaJornada)})`
     : 'Sin marcaciones todavía.';
   const abierta = ult && ult.tipo === 'INGRESO';
   $('b-ing').disabled = !!abierta;
   $('b-sal').disabled = !abierta;
   $('t-hist').innerHTML = '<tr><th>Jornada</th><th>Tipo</th><th>Hora</th><th>Ubicación</th><th>Horario</th></tr>' +
-    mias.slice(0, 10).map((m) => `<tr><td>${m.fechaJornada}</td><td>${m.tipo}</td><td>${hhmm(new Date(m.ts))}</td><td>${badgeUbi(m.estadoUbicacion)}</td><td>${m.fueraVentana ? '<span class="b warn">Fuera de 07:00–18:00</span>' : m.minTardanza ? `<span class="b warn">Tardanza ${m.minTardanza} min</span>` : '<span class="b ok">Puntual</span>'}</td></tr>`).join('');
+    mias.slice(0, 10).map((m) => `<tr><td>${esc(m.fechaJornada)}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${badgeUbi(m.estadoUbicacion)}</td><td>${m.fueraVentana ? '<span class="b warn">Fuera de 07:00–18:00</span>' : m.minTardanza ? `<span class="b warn">Tardanza ${Number(m.minTardanza)} min</span>` : '<span class="b ok">Puntual</span>'}</td></tr>`).join('');
 }
 const badgeUbi = (e) => ({
   DENTRO_DE_ZONA: '<span class="b ok">Dentro de zona</span>',
   FUERA_DE_ZONA: '<span class="b bad">Fuera de zona</span>',
   UBICACION_IMPRECISA: '<span class="b warn">Imprecisa</span>',
   UBICACION_NO_DISPONIBLE: '<span class="b gris">No disponible</span>',
-}[e]);
+}[e] || '');
 
 // ---- marcación: cámara + GPS ----
 let stream = null, tipoActual = null, fotoData = null, nonce = null, enviando = false;
@@ -99,8 +126,8 @@ const dlg = $('dlg');
 function cerrarCamara() { if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } $('video').srcObject = null; }
 
 async function abrirMarcacion(tipo) {
-  tipoActual = tipo; fotoData = null; enviando = false;
-  nonce = crypto.randomUUID(); // solicitud única (en el sistema real la emite el servidor con vigencia)
+  tipoActual = tipo; fotoData = null; enviando = false; $('d-ok').disabled = false;
+  nonce = crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase(); // solicitud única; el id de la marcación se deriva de ella
   $('d-titulo').textContent = 'Marcar ' + tipo;
   $('foto').classList.add('hidden'); $('video').classList.remove('hidden'); $('marco').classList.remove('hidden');
   $('d-cap').classList.remove('hidden'); $('d-rep').classList.add('hidden'); $('d-ok').classList.add('hidden');
@@ -120,41 +147,53 @@ function capturar() {
   const v = $('video'); const w = 480, h = Math.round((w * v.videoHeight) / v.videoWidth) || 640;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const ctx = c.getContext('2d'); ctx.translate(w, 0); ctx.scale(-1, 1); ctx.drawImage(v, 0, 0, w, h);
-  fotoData = c.toDataURL('image/jpeg', 0.6); // compresión antes de guardar/enviar
+  fotoData = c.toDataURL('image/jpeg', 0.6);
   $('foto').src = fotoData; $('foto').classList.remove('hidden'); $('video').classList.add('hidden'); $('marco').classList.add('hidden');
   $('d-cap').classList.add('hidden'); $('d-rep').classList.remove('hidden'); $('d-ok').classList.remove('hidden');
   $('d-msg').textContent = 'Revisa la foto. Puedes repetirla antes de confirmar.';
 }
 const obtenerGPS = () => new Promise((res) => {
-  if (!navigator.geolocation) return res(null);
+  if (!navigator.geolocation) return res({ error: 'Este navegador no soporta geolocalización.' });
   navigator.geolocation.getCurrentPosition(
     (p) => res({ lat: p.coords.latitude, lng: p.coords.longitude, precisionM: Math.round(p.coords.accuracy) }),
-    () => res(null), { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+    (e) => res({ error: e.code === 1 ? 'Permiso de ubicación denegado.' : e.code === 3 ? 'La ubicación tardó demasiado.' : 'Ubicación no disponible.' }),
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 });
 async function confirmar() {
   if (enviando || !fotoData) return; // idempotencia: ignora doble toque
   enviando = true; $('d-ok').disabled = true; $('d-msg').textContent = 'Obteniendo ubicación…';
-  const gps = await obtenerGPS();
+  const g = await obtenerGPS();
+  const gps = g.error ? null : g;
   const ahora = new Date(); const t = trab();
-  if (DB.marcaciones.some((m) => m.nonce === nonce)) return; // reintento con la misma solicitud
   const ubi = evaluarUbicacion(gps);
   const tipo = tipoActual;
   const reg = {
-    id: 'MRC' + Date.now().toString(36).toUpperCase(), nonce, trabajadorId: t.id, nombres: t.nombres, cargo: t.cargo,
-    proyectoId: DB.proyecto.id, tipo, ts: ahora.toISOString(), fechaJornada: fechaJornada(ahora, t, tipo),
+    id: 'MRC-' + nonce, trabajadorId: t.id, nombres: t.nombres, cargo: t.cargo, proyectoId: DB.proyecto.id, tipo,
+    ts: ahora.toISOString(), fechaJornada: fechaJornada(ahora, t, tipo),
     minTardanza: tipo === 'INGRESO' ? tardanza(ahora, t) : 0,
     lat: gps?.lat ?? null, lng: gps?.lng ?? null, precisionM: gps?.precisionM ?? null,
-    distM: ubi.dist, estadoUbicacion: ubi.estado,
-    fueraVentana: fueraVentana(ahora, t),
-    validacion: ubi.estado === 'DENTRO_DE_ZONA' && !fueraVentana(ahora, t) ? 'CONFORME' : 'OBSERVADO', foto: fotoData,
+    distM: ubi.dist, estadoUbicacion: ubi.estado, fueraVentana: fueraVentana(ahora, t),
+    validacion: ubi.estado === 'DENTRO_DE_ZONA' && !fueraVentana(ahora, t) ? 'CONFORME' : 'OBSERVADO',
   };
-  DB.marcaciones.push(reg);
-  if (!guardar()) { // no confirmar si no se pudo guardar la foto
-    DB.marcaciones.pop();
-    $('d-msg').textContent = 'No se pudo guardar la evidencia (almacenamiento lleno). La marcación NO se confirmó. Borra datos de prueba en el panel.';
+  try {
+    if (REMOTO) {
+      $('d-msg').textContent = 'Guardando marcación y foto…';
+      const j = await api('marcar', { registro: reg, foto: fotoData }); // el servidor fija la hora oficial
+      reg.ts = j.ts; reg.fotoId = j.fotoId;
+      await sincronizar();
+    } else {
+      reg.foto = fotoData;
+      if (!DB.marcaciones.some((m) => m.id === reg.id)) DB.marcaciones.push(reg);
+      if (!guardar()) { DB.marcaciones = DB.marcaciones.filter((m) => m.id !== reg.id); throw new Error('Almacenamiento lleno: borra datos de prueba en el panel.'); }
+    }
+  } catch (e) { // no se confirma si no se guardó la evidencia; se puede reintentar sin duplicar
+    $('d-msg').textContent = 'La marcación NO se confirmó: ' + e.message + ' Puedes reintentar.';
     enviando = false; $('d-ok').disabled = false; return;
   }
-  cerrarCamara(); dlg.close(); $('d-ok').disabled = false; pintarTrab();
+  let aviso = '';
+  if (g.error) aviso = ' Ubicación: ' + g.error + ' Quedó como observada.';
+  cerrarCamara(); dlg.close(); pintarTrab();
+  if (aviso) alert('Marcación registrada.' + aviso);
 }
 
 // ---- vista admin ----
@@ -169,24 +208,29 @@ function pintarAdmin() {
   const activos = DB.trabajadores.length;
   const kpi = (n, t) => `<div class="kpi"><b>${n}</b>${t}</div>`;
   $('kpis').innerHTML = kpi(activos, 'Trabajadores activos') + kpi(presentes, 'Presentes') + kpi(activos - presentes, 'Sin marcación (¹)') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Marcaciones sin salida') + kpi(fuera, 'Observadas (ubicación)') + kpi(Math.round((presentes / activos) * 100) + '%', '% asistencia (presentes/activos)');
-  $('sede-info').textContent = `Sede: ${DB.proyecto.punto.lat.toFixed(5)}, ${DB.proyecto.punto.lng.toFixed(5)} · radio ${DB.proyecto.punto.radioM} m`;
-  $('a-tabla').innerHTML = '<tr><th>Trabajador</th><th>Tipo</th><th>Hora</th><th>Ubicación</th><th>Distancia</th><th>Validación</th><th></th></tr>' +
-    (del.map((m) => `<tr><td>${m.nombres}</td><td>${m.tipo}</td><td>${hhmm(new Date(m.ts))}</td><td>${badgeUbi(m.estadoUbicacion)}</td><td>${m.distM ?? '—'} m</td><td><span class="b ${m.validacion === 'CONFORME' ? 'ok' : 'warn'}">${m.validacion}</span></td><td><button class="sm sec" data-id="${m.id}">Ver</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Sin marcaciones en esta fecha.</td></tr>') +
-    '<tr><td colspan="7" class="muted">¹ En el sistema real “ausente” solo aplica a quien estaba programado ese día.</td></tr>';
+  const p = DB.proyecto.punto;
+  $('sede-info').textContent = `Sede: ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)} · radio ${p.radioM} m`;
+  $('a-tabla').innerHTML = '<tr><th>Trabajador</th><th>Tipo</th><th>Hora</th><th>Ubicación</th><th>Distancia</th><th>Mapa</th><th>Validación</th><th></th></tr>' +
+    (del.map((m) => `<tr><td>${esc(m.nombres)}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${badgeUbi(m.estadoUbicacion)}</td><td>${m.distM ?? '—'} m</td><td>${enlaceMapa(m)}</td><td><span class="b ${m.validacion === 'CONFORME' ? 'ok' : 'warn'}">${esc(m.validacion)}</span></td><td><button class="sm sec" data-id="${esc(m.id)}">Ver</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Sin marcaciones en esta fecha.</td></tr>') +
+    '<tr><td colspan="8" class="muted">¹ En el sistema real “ausente” solo aplica a quien estaba programado ese día.</td></tr>';
   $('a-tabla').querySelectorAll('button[data-id]').forEach((b) => b.onclick = () => detalle(b.dataset.id));
 }
-function detalle(id) {
+async function detalle(id) {
   const m = DB.marcaciones.find((x) => x.id === id);
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   $('det-c').innerHTML = `<h3 style="margin-top:0">${esc(m.nombres)}</h3>
-    <img src="${m.foto}" style="width:100%;border-radius:12px" alt="Evidencia">
-    <p>${m.tipo} · ${m.ts} (UTC)<br>Hora Lima: ${hhmm(new Date(m.ts))} · Jornada ${m.fechaJornada}<br>
-    Lat/Lng: ${m.lat ?? '—'}, ${m.lng ?? '—'} · precisión ${m.precisionM ?? '—'} m<br>Distancia a la sede: ${m.distM ?? '—'} m<br>${badgeUbi(m.estadoUbicacion)} · ID ${esc(m.id)}</p>`;
+    <div id="det-foto" class="muted">Cargando foto…</div>
+    <p>${esc(m.tipo)} · ${esc(m.ts)} (UTC)<br>Hora Lima: ${hhmm(new Date(m.ts))} · Jornada ${esc(m.fechaJornada)}<br>
+    Lat/Lng: ${m.lat ?? '—'}, ${m.lng ?? '—'} · precisión ${m.precisionM ?? '—'} m · ${enlaceMapa(m)}<br>Distancia a la sede: ${m.distM ?? '—'} m<br>${badgeUbi(m.estadoUbicacion)} · ID ${esc(m.id)}</p>`;
   $('det').showModal();
+  const ponerFoto = (src) => { $('det-foto').outerHTML = `<img src="${src}" style="width:100%;border-radius:12px" alt="Evidencia">`; };
+  if (m.foto) return ponerFoto(m.foto);
+  if (REMOTO && m.fotoId) {
+    try { ponerFoto((await api('foto', { fotoId: m.fotoId })).dataUrl); } catch (e) { $('det-foto').textContent = 'No se pudo cargar la foto: ' + e.message; }
+  } else $('det-foto').textContent = 'Sin foto.';
 }
 function exportarCSV() {
   const cab = ['id', 'trabajadorId', 'nombres', 'tipo', 'ts_utc', 'fechaJornada', 'minTardanza', 'lat', 'lng', 'precisionM', 'distM', 'estadoUbicacion', 'validacion'];
-  const celda = (v) => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; }; // evita inyección de fórmulas
+  const celda = (v) => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
   const filas = DB.marcaciones.map((m) => cab.map((k) => celda(k === 'ts_utc' ? m.ts : m[k])).join(','));
   const url = URL.createObjectURL(new Blob(['﻿' + [cab.join(','), ...filas].join('\r\n')], { type: 'text/csv' }));
   Object.assign(document.createElement('a'), { href: url, download: 'marcaciones_prototipo.csv' }).click();
@@ -194,12 +238,17 @@ function exportarCSV() {
 }
 
 // ---- arranque ----
-DB.trabajadores.forEach((t) => $('usuario').add(new Option(t.nombres + (t.finMin <= t.inicioMin ? ' · nocturno' : ''), t.id)));
+const vistaAdmin = () => $('vista').value === 'admin';
+async function refrescar() {
+  await sincronizar();
+  vistaAdmin() ? pintarAdmin() : pintarTrab();
+}
+DB.trabajadores.forEach((t) => $('usuario').add(new Option(t.nombres, t.id)));
 $('usuario').onchange = (e) => { usuarioId = e.target.value; pintarTrab(); };
 $('vista').onchange = (e) => {
   const adm = e.target.value === 'admin';
   $('v-trab').classList.toggle('hidden', adm); $('v-admin').classList.toggle('hidden', !adm);
-  adm ? pintarAdmin() : pintarTrab();
+  refrescar();
 };
 $('b-ing').onclick = () => abrirMarcacion('INGRESO');
 $('b-sal').onclick = () => abrirMarcacion('SALIDA');
@@ -210,11 +259,19 @@ $('d-x').onclick = () => { cerrarCamara(); dlg.close(); };
 dlg.addEventListener('close', cerrarCamara);
 $('f-fecha').value = fechaLima(new Date()); $('f-fecha').onchange = pintarAdmin;
 $('b-csv').onclick = exportarCSV;
-$('b-reset').onclick = () => { if (confirm('¿Borrar todas las marcaciones de prueba?')) { DB.marcaciones = []; guardar(); pintarAdmin(); } };
+$('b-act').onclick = refrescar;
+$('b-reset').onclick = () => {
+  if (REMOTO) return alert('En modo compartido los registros viven en la hoja de Google Sheets del administrador.');
+  if (confirm('¿Borrar todas las marcaciones de prueba?')) { DB.marcaciones = []; guardar(); pintarAdmin(); }
+};
 $('b-sede').onclick = async () => {
   const g = await obtenerGPS();
-  if (!g) return alert('No se pudo obtener la ubicación.');
-  DB.proyecto.punto.lat = g.lat; DB.proyecto.punto.lng = g.lng; guardar(); pintarAdmin();
+  if (g.error) return alert('No se pudo obtener la ubicación: ' + g.error);
+  const punto = { lat: g.lat, lng: g.lng, radioM: DB.proyecto.punto.radioM };
+  try { if (REMOTO) await api('setSede', { punto }); } catch (e) { return alert('No se pudo guardar la sede: ' + e.message); }
+  DB.proyecto.punto = punto; guardar(); pintarAdmin();
 };
 setInterval(() => { $('reloj').textContent = 'Hora Lima: ' + lima(new Date()).toISOString().slice(11, 19); }, 1000);
-pintarTrab();
+if (REMOTO) setInterval(() => { if (!dlg.open && !document.hidden) refrescar(); }, 30000);
+$('modo').textContent = REMOTO ? 'Compartido' : 'Modo local (solo este navegador)';
+refrescar();

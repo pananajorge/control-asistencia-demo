@@ -19,12 +19,13 @@ const FICTICIOS = ['TRB0001', 'TRB0002'];
 DB.trabajadores = DB.trabajadores.filter((t) => !FICTICIOS.includes(t.id));
 DB.marcaciones = DB.marcaciones.filter((m) => !FICTICIOS.includes(m.trabajadorId));
 [
-  ['TRB0003', 'Pedro Acero'], ['TRB0004', 'Adolfo Araoz'], ['TRB0005', 'Jorge Panana'],
-  ['TRB0006', 'Pedro Gutierrez'], ['TRB0007', 'Carlos Perez'], ['TRB0008', 'Marina Yaranga'],
-].forEach(([id, nombres]) => {
-  const cfg = { variable: true, inicioMin: 420, finMin: 1080, tol: 0 };
+  ['TRB0003', 'Pedro Acero', 'Ingeniero SIG & Procesos'], ['TRB0004', 'Adolfo Araoz', 'Gerente SSOMA'],
+  ['TRB0005', 'Jorge Panana', 'Analista SIG'], ['TRB0006', 'Pedro Gutierrez', 'Supervisor SSOMA'],
+  ['TRB0007', 'Carlos Perez', 'Supervisor SSOMA'], ['TRB0008', 'Marina Yaranga', 'Supervisor SSOMA'],
+].forEach(([id, nombres, cargo]) => {
+  const cfg = { cargo, variable: true, inicioMin: 420, finMin: 1080, tol: 0 };
   const t = DB.trabajadores.find((x) => x.id === id);
-  if (t) Object.assign(t, cfg); else DB.trabajadores.push({ id, nombres, cargo: 'Por definir', ...cfg });
+  if (t) Object.assign(t, cfg); else DB.trabajadores.push({ id, nombres, ...cfg });
 });
 const guardar = () => {
   try {
@@ -122,7 +123,7 @@ function pintarTrab() {
   const ult = mias[0];
   $('t-nombre').textContent = t.nombres;
   const h = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-  $('t-datos').textContent = `${t.cargo} · ${DB.proyecto.nombre} · ${t.variable ? 'Horario variable' : 'Horario'} ${h(t.inicioMin)}–${h(t.finMin)}${t.finMin <= t.inicioMin ? ' (nocturno)' : ''} · ${hoy}`;
+  $('t-datos').textContent = `${t.cargo} · ${t.variable ? 'Horario variable' : 'Horario'} ${h(t.inicioMin)}–${h(t.finMin)}${t.finMin <= t.inicioMin ? ' (nocturno)' : ''} · ${hoy}`;
   $('t-estado').innerHTML = ult
     ? `Última marcación: <b>${esc(ult.tipo)}</b> a las ${hhmm(new Date(ult.ts))} (${esc(ult.fechaJornada)})`
     : 'Sin marcaciones todavía.';

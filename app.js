@@ -14,6 +14,8 @@ const DB = JSON.parse(localStorage.getItem(KEY) || 'null') || {
   ],
   marcaciones: [],
 };
+// Retira los trabajadores ficticios iniciales (también de datos ya guardados en el navegador).
+DB.trabajadores = DB.trabajadores.filter((t) => t.id !== 'TRB0001' && t.id !== 'TRB0002');
 // Trabajadores añadidos (cargo por definir, horario diurno 08:00–17:00). Se fusionan por id
 // para que también aparezcan en navegadores que ya tenían datos guardados.
 [

@@ -34,32 +34,47 @@ const guardar = () => {
 };
 
 // ---- comunicación con el servidor (modo compartido) ----
-async function api(action, datos = {}) {
-  let clave = localStorage.getItem('ctrlasis_clave');
+// Claves: cada trabajador tiene la suya (se recuerda en este dispositivo); la del administrador
+// se pide en cada sesión del navegador y no se guarda de forma permanente.
+const almacenClave = (quien) => (quien === 'ADMIN' ? sessionStorage : localStorage);
+const nombreClave = (quien) => (quien === 'ADMIN' ? 'ctrlasis_admin' : 'ctrlasis_clave_' + quien);
+const claveGuardada = (quien) => almacenClave(quien).getItem(nombreClave(quien));
+let sesionOk = false; // el trabajador ya validó su clave en este dispositivo
+async function api(action, datos = {}, quienForzado) {
+  const quien = quienForzado || ($('vista').value === 'admin' ? 'ADMIN' : usuarioId);
+  let clave = claveGuardada(quien);
   if (!clave) {
-    clave = prompt('Clave de acceso del sistema (te la entrega el administrador):');
-    if (!clave) throw new Error('Se requiere la clave de acceso.');
+    const t = DB.trabajadores.find((x) => x.id === quien);
+    clave = prompt(quien === 'ADMIN' ? 'Clave del panel administrativo:' : `Clave personal de ${t ? t.nombres : quien}:`);
+    if (!clave) throw new Error('Se requiere la clave.');
   }
-  const r = await fetch(API, { method: 'POST', body: JSON.stringify({ clave, action, ...datos }) });
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify({ usuario: quien, clave: clave.trim(), action, ...datos }) });
   const j = await r.json();
   if (!j.ok) {
-    if (j.error === 'clave') { localStorage.removeItem('ctrlasis_clave'); throw new Error('Clave incorrecta.'); }
-    throw new Error(j.error || 'Error del servidor');
+    if (j.error === 'clave' || j.error === 'bloqueado') {
+      almacenClave(quien).removeItem(nombreClave(quien));
+      throw new Error(j.error === 'bloqueado' ? 'Demasiados intentos fallidos. Espera 10 minutos.' : 'Clave incorrecta.');
+    }
+    throw new Error(j.error === 'no autorizado' ? 'No tienes permiso para esta acción.' : (j.error || 'Error del servidor'));
   }
-  localStorage.setItem('ctrlasis_clave', clave);
+  almacenClave(quien).setItem(nombreClave(quien), clave.trim());
   return j;
 }
 async function sincronizar() {
   if (!REMOTO) return;
+  const adm = $('vista').value === 'admin';
   try {
-    const j = await api('list');
+    const j = await api(adm ? 'list' : 'miHistorial');
     DB.marcaciones = j.marcaciones;
     if (j.sede) DB.proyecto.punto = j.sede;
+    if (!adm) sesionOk = true;
     $('modo').textContent = 'Compartido · actualizado ' + lima(new Date()).toISOString().slice(11, 19);
     $('aviso').textContent = '';
   } catch (e) {
-    $('modo').textContent = 'Sin conexión con el servidor';
-    $('aviso').textContent = 'No se pudieron cargar los registros del servidor: ' + e.message;
+    DB.marcaciones = []; // sin autorización no se muestra nada
+    if (!adm) sesionOk = false;
+    $('modo').textContent = 'Sin acceso';
+    $('aviso').textContent = e.message;
   }
 }
 
@@ -112,8 +127,11 @@ function pintarTrab() {
     ? `Última marcación: <b>${esc(ult.tipo)}</b> a las ${hhmm(new Date(ult.ts))} (${esc(ult.fechaJornada)})`
     : 'Sin marcaciones todavía.';
   const abierta = ult && ult.tipo === 'INGRESO';
-  $('b-ing').disabled = !!abierta;
-  $('b-sal').disabled = !abierta;
+  const bloqueado = REMOTO && !sesionOk; // falta validar la clave personal
+  $('b-login').classList.toggle('hidden', !bloqueado);
+  if (bloqueado) $('t-estado').textContent = 'Ingresa con tu clave personal para ver tus marcaciones y marcar.';
+  $('b-ing').disabled = bloqueado || !!abierta;
+  $('b-sal').disabled = bloqueado || !abierta;
   $('t-hist').innerHTML = '<tr><th>Jornada</th><th>Tipo</th><th>Hora</th><th>Ubicación</th><th>Horario</th></tr>' +
     mias.slice(0, 10).map((m) => `<tr><td>${esc(m.fechaJornada)}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${badgeUbi(m.estadoUbicacion)}</td><td>${m.fueraVentana ? '<span class="b warn">Fuera de 07:00–18:00</span>' : m.minTardanza ? `<span class="b warn">Tardanza ${Number(m.minTardanza)} min</span>` : '<span class="b ok">Puntual</span>'}</td></tr>`).join('');
 }
@@ -243,6 +261,28 @@ function exportarCSV() {
   URL.revokeObjectURL(url);
 }
 
+// ---- administración de claves de trabajadores (solo administrador) ----
+async function gestionarClaves() {
+  if (!REMOTO) return alert('Las claves individuales aplican en modo compartido.');
+  let estado = {};
+  try { (await api('usuarios', {}, 'ADMIN')).usuarios.forEach((u) => { estado[u.id] = u; }); }
+  catch (e) { return alert(e.message); }
+  $('det-c').innerHTML = `<h3 style="margin-top:0">Claves de trabajadores</h3>
+    <p class="muted">La clave se muestra <b>una sola vez</b> al generarla: anótala y entrégala a cada persona. El sistema solo guarda su huella cifrada.</p>
+    <table>${DB.trabajadores.map((t) => `<tr><td>${esc(t.nombres)}</td><td id="c-${esc(t.id)}">${estado[t.id] ? '<span class="b ok">Con clave</span>' : '<span class="b gris">Sin clave</span>'}</td><td><button class="sm sec" data-id="${esc(t.id)}">${estado[t.id] ? 'Restablecer' : 'Generar'}</button></td></tr>`).join('')}</table>`;
+  $('det-c').querySelectorAll('button[data-id]').forEach((b) => b.onclick = async () => {
+    const t = DB.trabajadores.find((x) => x.id === b.dataset.id);
+    if (estado[t.id] && !confirm(`¿Restablecer la clave de ${t.nombres}? La anterior dejará de funcionar.`)) return;
+    try {
+      const j = await api('setClave', { id: t.id, nombres: t.nombres }, 'ADMIN');
+      estado[t.id] = { tieneClave: true };
+      $('c-' + t.id).innerHTML = `Nueva clave: <code style="font-size:18px;font-weight:700;letter-spacing:2px">${esc(j.clave)}</code>`;
+      b.textContent = 'Restablecer';
+    } catch (e) { alert('No se pudo generar la clave: ' + e.message); }
+  });
+  $('det').showModal();
+}
+
 // ---- arranque ----
 const vistaAdmin = () => $('vista').value === 'admin';
 async function refrescar() {
@@ -250,7 +290,11 @@ async function refrescar() {
   vistaAdmin() ? pintarAdmin() : pintarTrab();
 }
 DB.trabajadores.forEach((t) => $('usuario').add(new Option(t.nombres, t.id)));
-$('usuario').onchange = (e) => { usuarioId = e.target.value; pintarTrab(); };
+$('usuario').onchange = (e) => {
+  usuarioId = e.target.value; sesionOk = false; DB.marcaciones = []; pintarTrab();
+  if (REMOTO && claveGuardada(usuarioId)) refrescar(); // si ya ingresó antes en este dispositivo
+};
+$('b-login').onclick = refrescar;
 $('vista').onchange = (e) => {
   const adm = e.target.value === 'admin';
   $('v-trab').classList.toggle('hidden', adm); $('v-admin').classList.toggle('hidden', !adm);
@@ -267,6 +311,7 @@ $('f-fecha').value = ''; $('f-fecha').onchange = pintarAdmin; // por defecto: to
 $('b-todas').onclick = () => { $('f-fecha').value = ''; pintarAdmin(); };
 $('b-csv').onclick = exportarCSV;
 $('b-act').onclick = refrescar;
+$('b-claves').onclick = gestionarClaves;
 $('b-reset').onclick = () => {
   if (REMOTO) return alert('En modo compartido los registros viven en la hoja de Google Sheets del administrador.');
   if (confirm('¿Borrar todas las marcaciones de prueba?')) { DB.marcaciones = []; guardar(); pintarAdmin(); }
@@ -281,4 +326,4 @@ $('b-sede').onclick = async () => {
 setInterval(() => { $('reloj').textContent = 'Hora Lima: ' + lima(new Date()).toISOString().slice(11, 19); }, 1000);
 if (REMOTO) setInterval(() => { if (!dlg.open && !document.hidden) refrescar(); }, 30000);
 $('modo').textContent = REMOTO ? 'Compartido' : 'Modo local (solo este navegador)';
-refrescar();
+if (!REMOTO || claveGuardada(usuarioId)) refrescar(); else pintarTrab(); // en modo compartido espera a que el trabajador ingrese su clave

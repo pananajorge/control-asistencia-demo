@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Control de Asistencia — PROTOTIPO</title>
+<style>
+  :root{--az:#1d4ed8;--vd:#15803d;--am:#b45309;--rj:#b91c1c;--gr:#64748b;--bd:#e2e8f0}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;color:#0f172a;background:#fff}
+  .proto{background:#fef3c7;color:#92400e;font-size:12px;text-align:center;padding:4px}
+  header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--bd)}
+  header h1{font-size:16px;margin:0;color:var(--az);flex:1}
+  select,input,button{font:inherit}
+  select,input{padding:8px;border:1px solid var(--bd);border-radius:8px}
+  main{max-width:960px;margin:0 auto;padding:16px}
+  .card{border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px}
+  .big{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  button{border:0;border-radius:12px;padding:18px;font-weight:600;color:#fff;background:var(--az);cursor:pointer}
+  button.vd{background:var(--vd)} button.sec{background:#fff;color:var(--az);border:1px solid var(--az)} button:disabled{opacity:.5}
+  .sm{padding:8px 12px;border-radius:8px;font-size:14px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .kpi{border:1px solid var(--bd);border-radius:12px;padding:12px}.kpi b{display:block;font-size:26px}
+  table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:left}
+  .b{padding:2px 8px;border-radius:99px;font-size:12px;color:#fff}.ok{background:var(--vd)}.warn{background:var(--am)}.bad{background:var(--rj)}.gris{background:var(--gr)}
+  dialog{border:0;border-radius:16px;max-width:460px;width:94%;padding:16px}
+  .cam{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:3/4}
+  .cam video,.cam img{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  .cam img{transform:none}
+  .marco{position:absolute;inset:12% 18%;border:3px dashed #fff;border-radius:50%;opacity:.8;pointer-events:none}
+  .muted{color:var(--gr);font-size:13px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="proto">PROTOTIPO — datos ficticios guardados solo en este navegador. La hora es la del dispositivo (en el sistema real será la del servidor).</div>
+<header>
+  <h1>Control de Asistencia</h1>
+  <select id="vista"><option value="trabajador">Portal del trabajador</option><option value="admin">Panel administrativo</option></select>
+</header>
+<main>
+<section id="v-trab">
+  <div class="card">
+    <div class="row"><select id="usuario"></select><span class="muted" id="reloj"></span></div>
+    <h2 id="t-nombre" style="margin:12px 0 0"></h2>
+    <div class="muted" id="t-datos"></div>
+    <p id="t-estado"></p>
+    <div class="big">
+      <button class="vd" id="b-ing">Marcar INGRESO</button>
+      <button id="b-sal">Marcar SALIDA</button>
+    </div>
+  </div>
+  <div class="card"><b>Mi historial</b><table id="t-hist"></table></div>
+</section>
+
+<section id="v-admin" class="hidden">
+  <div class="row card">
+    <label>Fecha <input type="date" id="f-fecha"></label>
+    <button class="sm sec" id="b-sede">Usar mi ubicación actual como sede del proyecto</button>
+    <span class="muted" id="sede-info"></span>
+    <button class="sm" id="b-csv">Exportar CSV</button>
+    <button class="sm sec" id="b-reset">Borrar datos de prueba</button>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div class="card" style="margin-top:16px"><table id="a-tabla"></table></div>
+</section>
+</main>
+
+<dialog id="dlg">
+  <h3 id="d-titulo" style="margin-top:0"></h3>
+  <div class="cam"><video id="video" autoplay playsinline muted></video><img id="foto" class="hidden" alt="Foto"><div class="marco" id="marco"></div></div>
+  <p class="muted" id="d-msg"></p>
+  <div class="row">
+    <button class="sm" id="d-cap">Tomar foto</button>
+    <button class="sm sec hidden" id="d-rep">Repetir</button>
+    <button class="sm vd hidden" id="d-ok">Confirmar marcación</button>
+    <button class="sm sec" id="d-x">Cancelar</button>
+  </div>
+</dialog>
+<dialog id="det"><div id="det-c"></div><div class="row" style="margin-top:12px"><button class="sm sec" onclick="det.close()">Cerrar</button></div></dialog>
+<script src="app.js"></script>
+</body>
+</html>

@@ -8,6 +8,8 @@ const $ = (id) => document.getElementById(id);
 const OFFSET_LIMA_MIN = -300;
 const KEY = 'ctrlasis_proto_v1';
 const REMOTO = !!API;
+const MIN_FOTO_BYTES = 5000;              // menos que esto = imagen vacía u oscura
+const VENTANA_SECUENCIA_MS = 16 * 3600 * 1000; // un ingreso sin salida deja de bloquear pasadas 16 h
 
 const DB = JSON.parse(localStorage.getItem(KEY) || 'null') || {
   proyecto: { id: 'PRY001', nombre: 'Proyecto Demo Lima', punto: { lat: -12.0464, lng: -77.0428, radioM: 150 }, precisionMaxM: 100 },
@@ -127,7 +129,9 @@ function pintarTrab() {
   $('t-estado').innerHTML = ult
     ? `Última marcación: <b>${esc(ult.tipo)}</b> a las ${hhmm(new Date(ult.ts))} (${esc(ult.fechaJornada)})`
     : 'Sin marcaciones todavía.';
-  const abierta = ult && ult.tipo === 'INGRESO';
+  const reciente = ult && (Date.now() - new Date(ult.ts).getTime()) < VENTANA_SECUENCIA_MS;
+  const abierta = ult && ult.tipo === 'INGRESO' && reciente;
+  if (ult && ult.tipo === 'INGRESO' && !reciente) $('t-estado').innerHTML += ' <span class="b warn">Ingreso anterior sin salida</span>';
   const bloqueado = REMOTO && !sesionOk; // falta validar la clave personal
   $('b-login').classList.toggle('hidden', !bloqueado);
   if (bloqueado) $('t-estado').textContent = 'Ingresa con tu clave personal para ver tus marcaciones y marcar.';
@@ -156,6 +160,8 @@ async function abrirMarcacion(tipo) {
   $('d-cap').classList.remove('hidden'); $('d-rep').classList.add('hidden'); $('d-ok').classList.add('hidden');
   $('d-msg').textContent = 'Posiciona tu rostro dentro del marco y toma la foto.';
   dlg.showModal();
+  $('d-cap').disabled = true; // se habilita cuando la cámara ya está mostrando imagen
+  $('video').onloadeddata = () => { $('d-cap').disabled = false; };
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 720, height: 960 }, audio: false });
     $('video').srcObject = stream;
@@ -167,10 +173,22 @@ async function abrirMarcacion(tipo) {
   }
 }
 function capturar() {
-  const v = $('video'); const w = 480, h = Math.round((w * v.videoHeight) / v.videoWidth) || 640;
+  const v = $('video');
+  if (!v.videoWidth || v.readyState < 2) { $('d-msg').textContent = 'La cámara aún no está lista. Espera un segundo e inténtalo de nuevo.'; return; }
+  const w = 480, h = Math.round((w * v.videoHeight) / v.videoWidth) || 640;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const ctx = c.getContext('2d'); ctx.translate(w, 0); ctx.scale(-1, 1); ctx.drawImage(v, 0, 0, w, h);
-  fotoData = c.toDataURL('image/jpeg', 0.6);
+  const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.translate(w, 0); ctx.scale(-1, 1); ctx.drawImage(v, 0, 0, w, h);
+  // Rechaza imágenes vacías u oscuras (cámara tapada, sin luz o captura antes de tiempo)
+  const px = ctx.getImageData(0, 0, w, h).data; let s1 = 0, s2 = 0, n = 0;
+  for (let i = 0; i < px.length; i += 64) { const l = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; s1 += l; s2 += l * l; n++; }
+  const media = s1 / n, desv = Math.sqrt(Math.max(0, s2 / n - media * media));
+  const data = c.toDataURL('image/jpeg', 0.6);
+  const bytes = Math.round((data.length - 23) * 0.75);
+  if (media < 18 || desv < 6 || bytes < MIN_FOTO_BYTES) {
+    $('d-msg').textContent = 'La foto salió vacía u oscura. Mejora la luz, descubre la cámara y vuelve a intentarlo.';
+    return;
+  }
+  fotoData = data;
   $('foto').src = fotoData; $('foto').classList.remove('hidden'); $('video').classList.add('hidden'); $('marco').classList.add('hidden');
   $('d-cap').classList.add('hidden'); $('d-rep').classList.remove('hidden'); $('d-ok').classList.remove('hidden');
   $('d-msg').textContent = 'Revisa la foto. Puedes repetirla antes de confirmar.';

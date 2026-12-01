@@ -146,15 +146,9 @@ function pintarTrab() {
   if (bloqueado) $('t-estado').textContent = 'Ingresa con tu clave personal para ver tus marcaciones y marcar.';
   $('b-ing').disabled = bloqueado || !!abierta;
   $('b-sal').disabled = bloqueado || !abierta;
-  $('t-hist').innerHTML = '<tr><th>Jornada</th><th>Tipo</th><th>Hora</th><th>Ubicación</th><th>Horario</th></tr>' +
-    mias.slice(0, 10).map((m) => `<tr><td>${esc(m.fechaJornada)}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${badgeUbi(m.estadoUbicacion)}</td><td>${m.fueraVentana ? '<span class="b warn">Fuera de 07:00–18:00</span>' : m.minTardanza ? `<span class="b warn">Tardanza ${Number(m.minTardanza)} min</span>` : '<span class="b ok">Puntual</span>'}</td></tr>`).join('');
+  $('t-hist').innerHTML = '<tr><th>Jornada</th><th>Tipo</th><th>Hora</th><th>Horario</th></tr>' +
+    mias.slice(0, 10).map((m) => `<tr><td>${esc(m.fechaJornada)}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${m.fueraVentana ? '<span class="b warn">Fuera de 07:00–18:00</span>' : m.minTardanza ? `<span class="b warn">Tardanza ${Number(m.minTardanza)} min</span>` : '<span class="b ok">Puntual</span>'}</td></tr>`).join('');
 }
-const badgeUbi = (e) => ({
-  DENTRO_DE_ZONA: '<span class="b ok">Dentro de zona</span>',
-  FUERA_DE_ZONA: '<span class="b bad">Fuera de zona</span>',
-  UBICACION_IMPRECISA: '<span class="b warn">Imprecisa</span>',
-  UBICACION_NO_DISPONIBLE: '<span class="b gris">No disponible</span>',
-}[e] || '');
 
 // ---- marcación: cámara + GPS ----
 let stream = null, tipoActual = null, fotoData = null, nonce = null, enviando = false;

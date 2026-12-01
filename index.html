@@ -28,6 +28,8 @@
   button:disabled{opacity:.4;cursor:not-allowed}
   .marcar{min-height:68px;font-size:18px;letter-spacing:.2px;box-shadow:0 2px 0 rgba(0,4,123,.25)}
   .sm{padding:8px 12px;border-radius:8px;font-size:14px;font-weight:600}
+  .enlace-btn{display:inline-block;text-decoration:none;border:2px solid var(--medio);border-radius:8px;padding:8px 12px;font-size:14px;font-weight:600;background:#fff;color:var(--navy)}
+  .enlace-btn.hidden{display:none}
   .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
   .kpi{border:1px solid var(--bd);border-radius:12px;padding:12px;background:#fff;border-top:4px solid var(--franja)}.kpi b{display:block;font-size:26px}
   table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:left}
@@ -73,6 +75,7 @@
     <button class="sm sec" id="b-todas">Ver todas las fechas</button>
     <button class="sm sec" id="b-sede">Usar mi ubicación actual como sede</button>
     <span class="muted" id="sede-info"></span>
+    <a class="enlace-btn hidden" id="a-hoja" href="#" target="_blank" rel="noopener">Abrir Google Sheets</a>
     <button class="sm" id="b-act">Actualizar</button>
     <button class="sm sec" id="b-claves">Claves de trabajadores</button>
     <button class="sm" id="b-csv">Exportar CSV</button>
@@ -97,6 +100,6 @@
   </div>
 </dialog>
 <dialog id="det"><div id="det-c"></div><div class="row" style="margin-top:12px"><button class="sm sec" onclick="det.close()">Cerrar</button></div></dialog>
-<script src="app.js"></script>
+<script src="app.js?v=20261201c"></script>
 </body>
 </html>

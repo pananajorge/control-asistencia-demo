@@ -43,6 +43,7 @@ const almacenClave = (quien) => (quien === 'ADMIN' ? sessionStorage : localStora
 const nombreClave = (quien) => (quien === 'ADMIN' ? 'ctrlasis_admin' : 'ctrlasis_clave_' + quien);
 const claveGuardada = (quien) => almacenClave(quien).getItem(nombreClave(quien));
 let sesionOk = false; // el trabajador ya validó su clave en este dispositivo
+let hojaUrl = '';     // enlace a Google Sheets (solo lo recibe el administrador)
 async function api(action, datos = {}, quienForzado) {
   const quien = quienForzado || ($('vista').value === 'admin' ? 'ADMIN' : usuarioId);
   let clave = claveGuardada(quien);
@@ -69,6 +70,7 @@ async function sincronizar() {
   try {
     const j = await api(adm ? 'list' : 'miHistorial');
     DB.marcaciones = j.marcaciones.map(normalizarMarcacion);
+    if (adm && j.hoja) hojaUrl = j.hoja; // el servidor solo entrega el enlace al administrador
     if (j.sede) DB.proyecto.punto = j.sede;
     if (!adm) sesionOk = true;
     $('modo').textContent = 'Compartido · actualizado ' + lima(new Date()).toISOString().slice(11, 19);
@@ -146,8 +148,9 @@ function pintarTrab() {
   if (bloqueado) $('t-estado').textContent = 'Ingresa con tu clave personal para ver tus marcaciones y marcar.';
   $('b-ing').disabled = bloqueado || !!abierta;
   $('b-sal').disabled = bloqueado || !abierta;
-  $('t-hist').innerHTML = '<tr><th>Jornada</th><th>Tipo</th><th>Hora</th><th>Horario</th></tr>' +
-    mias.slice(0, 10).map((m) => `<tr><td>${esc(m.fechaJornada)}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${m.fueraVentana ? '<span class="b warn">Fuera de 07:00–18:00</span>' : m.minTardanza ? `<span class="b warn">Tardanza ${Number(m.minTardanza)} min</span>` : '<span class="b ok">Puntual</span>'}</td></tr>`).join('');
+  $('t-hist').innerHTML = '<tr><th>Jornada</th><th>Tipo</th><th>Hora</th><th>Dirección (aprox.)</th><th>Horario</th><th></th></tr>' +
+    mias.slice(0, 10).map((m) => `<tr><td>${esc(m.fechaJornada)}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${esc(m.direccion) || '<span class="muted">—</span>'}</td><td>${m.fueraVentana ? '<span class="b warn">Fuera de 07:00–18:00</span>' : m.minTardanza ? `<span class="b warn">Tardanza ${Number(m.minTardanza)} min</span>` : '<span class="b ok">Puntual</span>'}</td><td><button class="sm sec" data-id="${esc(m.id)}">Ver foto</button></td></tr>`).join('');
+  $('t-hist').querySelectorAll('button[data-id]').forEach((b) => b.onclick = () => detalle(b.dataset.id));
 }
 
 // ---- marcación: cámara + GPS ----
@@ -254,6 +257,7 @@ function pintarAdmin() {
     ? kpi(activos, 'Trabajadores activos') + kpi(jornadas, 'Presentes') + kpi(activos - jornadas, 'Sin marcación (¹)') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Marcaciones sin salida') + kpi(Math.round((jornadas / activos) * 100) + '%', '% asistencia (presentes/activos)')
     : kpi(del.length, 'Marcaciones (todas las fechas)') + kpi(jornadas, 'Jornadas con marcación') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Jornadas sin salida');
   const p = DB.proyecto.punto;
+  if (hojaUrl) { $('a-hoja').href = hojaUrl; $('a-hoja').classList.remove('hidden'); }
   $('sede-info').textContent = `Sede: ${Number(p.lat).toFixed(5)}, ${Number(p.lng).toFixed(5)} · radio ${p.radioM} m`;
   $('a-tabla').innerHTML = '<tr><th>Fecha</th><th>Trabajador</th><th>Cargo</th><th>Tipo</th><th>Hora</th><th>Distancia</th><th>Dirección (aprox.)</th><th>Mapa</th><th>Validación</th><th></th></tr>' +
     (del.map((m) => `<tr><td>${esc(m.fechaJornada)}</td><td>${esc(m.nombres)}</td><td>${esc(cargoDe(m))}</td><td>${esc(m.tipo)}</td><td>${hhmm(new Date(m.ts))}</td><td>${m.distM ?? '—'} m</td><td>${esc(m.direccion) || '<span class="muted">—</span>'}</td><td>${enlaceMapa(m)}</td><td><span class="b ${m.validacion === 'CONFORME' ? 'ok' : 'warn'}">${esc(m.validacion)}</span></td><td><button class="sm sec" data-id="${esc(m.id)}">Ver</button></td></tr>`).join('') || '<tr><td colspan="10" class="muted">Sin marcaciones' + (f ? ' en esta fecha. Pulsa “Ver todas las fechas”.' : '.') + '</td></tr>') +
@@ -270,7 +274,7 @@ async function detalle(id) {
   const ponerFoto = (src) => { $('det-foto').outerHTML = `<img src="${src}" style="width:100%;border-radius:12px" alt="Evidencia">`; };
   if (m.foto) return ponerFoto(m.foto);
   if (REMOTO && m.fotoId) {
-    try { ponerFoto((await api('foto', { fotoId: m.fotoId })).dataUrl); } catch (e) { $('det-foto').textContent = 'No se pudo cargar la foto: ' + e.message; }
+    try { ponerFoto((await api($('vista').value === 'admin' ? 'foto' : 'miFoto', { fotoId: m.fotoId })).dataUrl); } catch (e) { $('det-foto').textContent = 'No se pudo cargar la foto: ' + e.message; }
   } else $('det-foto').textContent = 'Sin foto.';
 }
 function exportarCSV() {

@@ -470,3 +470,25 @@ if (REMOTO) setInterval(() => {
 }, 30000);
 pintarInicio();
 mostrar('inicio');
+
+// ---- instalar como aplicación ----
+// Android/PC: se usa el aviso propio del navegador. iPhone no lo ofrece: se muestran los pasos.
+let avisoInstalar = null;
+const esInstalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const esIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+$('b-instalar').classList.toggle('hidden', esInstalada());
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); avisoInstalar = e; });
+window.addEventListener('appinstalled', () => { avisoInstalar = null; $('b-instalar').classList.add('hidden'); });
+$('b-instalar').onclick = async () => {
+  if (avisoInstalar) {
+    const aviso = avisoInstalar; avisoInstalar = null; // el navegador solo permite usarlo una vez
+    aviso.prompt();
+    return;
+  }
+  const pasos = esIOS()
+    ? ['Abre esta página en <b>Safari</b>.', 'Toca el botón <b>Compartir</b> (cuadrado con una flecha hacia arriba).', 'Elige <b>Agregar a inicio</b> y luego <b>Agregar</b>.']
+    : ['Abre esta página en <b>Chrome</b> (no dentro de WhatsApp).', 'Toca el menú <b>⋮</b> arriba a la derecha.', 'Elige <b>Instalar aplicación</b> o <b>Agregar a pantalla principal</b>.'];
+  $('det-c').innerHTML = `<h3 style="margin-top:0">Instalar Punto Express</h3><ol>${pasos.map((p) => `<li style="margin-bottom:8px">${p}</li>`).join('')}</ol>`;
+  $('det').showModal();
+};
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

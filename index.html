@@ -6,6 +6,9 @@
 <title>Punto Express — Control de Asistencia</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Punto Express">
 <style>
   /* Marca Punto Express: verde #09844E · amarillo #FACB02 · negro #000000 */
   :root{--fondo:#EAF6EE;--verde:#09844E;--verde-osc:#066B3F;--amarillo:#FACB02;--negro:#000;--texto:#10231A;
@@ -90,6 +93,7 @@
     <p>Selecciona tu usuario para registrar tu <b>ingreso</b> y tu <b>salida</b>.</p>
     <div class="usuarios" id="lista-usuarios"></div>
     <p class="muted" style="margin-top:12px">Te pediremos tu clave personal.</p>
+    <button class="sm oscuro hidden" id="b-instalar">📲 Instalar aplicación</button>
   </div>
   <p class="admin-link"><button id="b-admin">Acceso administrador</button></p>
 </section>
@@ -150,6 +154,6 @@
   </div>
 </dialog>
 <dialog id="det"><div id="det-c"></div><div class="row" style="margin-top:12px"><button class="sm sec" onclick="det.close()">Cerrar</button></div></dialog>
-<script src="app.js?v=20261205a"></script>
+<script src="app.js?v=20261205b"></script>
 </body>
 </html>

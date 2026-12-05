@@ -53,6 +53,13 @@
   .marco{position:absolute;inset:12% 18%;border:3px dashed #fff;border-radius:50%;opacity:.85;pointer-events:none}
   .muted{color:rgba(16,35,26,.75);font-size:13px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .hidden{display:none}
+  .aviso-app{display:flex;align-items:center;gap:10px;width:calc(100% - 24px);max-width:928px;margin:10px auto 0;padding:10px 12px;background:#FFF6C7;border:2px solid var(--amarillo);border-radius:14px;box-shadow:0 4px 12px rgba(0,0,0,.15);font-size:14px;font-weight:600}
+  .aviso-app.hidden{display:none}
+  .aviso-app img{flex:0 0 44px;border-radius:10px;background:#fff}
+  .aviso-app span{flex:1 1 auto}
+  .aviso-app .sm{flex:0 0 auto;white-space:nowrap}
+  .aviso-app .cerrar{flex:0 0 auto;background:transparent;border:0;color:var(--texto);padding:6px 8px}
+  .aviso-app .cerrar:hover:not(:disabled){background:rgba(0,0,0,.08)}
   #r-fecha td{vertical-align:top}.nowrap{white-space:nowrap}
   .chip{display:inline-block;margin:2px 4px 2px 0;padding:3px 8px;border-radius:8px;font-size:13px;font-weight:600;border:1px solid;white-space:nowrap}
   .chip small{font-weight:500}
@@ -85,6 +92,12 @@
   <span id="modo"></span>
   <button class="volver hidden" id="b-volver">Cambiar usuario</button>
 </header>
+<div class="aviso-app hidden" id="aviso-app" role="region" aria-label="Instalar aplicación">
+  <img src="icon-192.png" alt="" width="44" height="44">
+  <span>También puedes instalar esta aplicación en tu celular.</span>
+  <button class="sm" id="b-instalar-aviso">⬇ Instalar</button>
+  <button class="cerrar" id="b-cerrar-aviso" aria-label="Cerrar aviso">✕</button>
+</div>
 <main>
 <section id="v-inicio">
   <div class="card bienvenida">
@@ -154,6 +167,6 @@
   </div>
 </dialog>
 <dialog id="det"><div id="det-c"></div><div class="row" style="margin-top:12px"><button class="sm sec" onclick="det.close()">Cerrar</button></div></dialog>
-<script src="app.js?v=20261205b"></script>
+<script src="app.js?v=20261205c"></script>
 </body>
 </html>

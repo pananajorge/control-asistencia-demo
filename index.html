@@ -50,6 +50,10 @@
   .marco{position:absolute;inset:12% 18%;border:3px dashed #fff;border-radius:50%;opacity:.85;pointer-events:none}
   .muted{color:rgba(16,35,26,.75);font-size:13px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .hidden{display:none}
+  #r-fecha td{vertical-align:top}.nowrap{white-space:nowrap}
+  .chip{display:inline-block;margin:2px 4px 2px 0;padding:3px 8px;border-radius:8px;font-size:13px;font-weight:600;border:1px solid;white-space:nowrap}
+  .chip small{font-weight:500}
+  .c-ok{background:#E7F6EE;border-color:var(--verde)}.c-falta{background:#FDECEC;border-color:var(--rj)}.c-turno{background:#FFF6C7;border-color:#C9A100}
   .pie{flex-shrink:0;text-align:center;font-size:13px;color:#fff;padding:12px 16px;background:var(--negro);border-top:4px solid var(--amarillo)}
   /* Bienvenida */
   .bienvenida{text-align:center;padding:22px 16px}
@@ -117,7 +121,9 @@
   </div>
   <div id="aviso" style="color:#b91c1c;margin-bottom:8px;font-weight:600"></div>
   <div class="kpis" id="kpis"></div>
-  <div class="card" style="margin-top:16px"><table id="a-tabla"></table></div>
+  <div class="card" style="margin-top:16px"><b>Control de jornadas por fecha</b><table id="r-fecha"></table></div>
+  <div class="card"><b>Resumen por trabajador</b><table id="r-persona"></table></div>
+  <div class="card"><b>Detalle de marcaciones</b><table id="a-tabla"></table></div>
 </section>
 </main>
 <footer class="pie">Creado por <b>Jorge Panana</b> · © 2026 Jorge Panana. Todos los derechos reservados.</footer>
@@ -144,6 +150,6 @@
   </div>
 </dialog>
 <dialog id="det"><div id="det-c"></div><div class="row" style="margin-top:12px"><button class="sm sec" onclick="det.close()">Cerrar</button></div></dialog>
-<script src="app.js?v=20261201g"></script>
+<script src="app.js?v=20261205a"></script>
 </body>
 </html>

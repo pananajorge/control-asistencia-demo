@@ -307,17 +307,70 @@ async function confirmar() {
 }
 
 // ---- vista admin ----
+// Empareja cada INGRESO con la SALIDA siguiente de la misma persona (hasta 16 h, aunque pase la medianoche).
+// La jornada lleva la fecha del ingreso. Estados: COMPLETA, EN_TURNO (aún puede marcar), SIN_SALIDA, SIN_INGRESO.
+function armarJornadas(marcas, ahoraMs) {
+  const porPersona = {};
+  marcas.forEach((m) => { (porPersona[m.trabajadorId] ||= []).push(m); });
+  const res = [];
+  Object.values(porPersona).forEach((lista) => {
+    let abierto = null;
+    const cerrar = () => {
+      if (!abierto) return;
+      res.push({ id: abierto.trabajadorId, fecha: abierto.fechaJornada, ingreso: abierto.ts, salida: null, estado: ahoraMs - Date.parse(abierto.ts) < VENTANA_SECUENCIA_MS ? 'EN_TURNO' : 'SIN_SALIDA' });
+      abierto = null;
+    };
+    lista.slice().sort((a, b) => a.ts.localeCompare(b.ts)).forEach((m) => {
+      if (m.tipo === 'INGRESO') { cerrar(); abierto = m; return; }
+      if (abierto && Date.parse(m.ts) - Date.parse(abierto.ts) < VENTANA_SECUENCIA_MS) {
+        res.push({ id: m.trabajadorId, fecha: abierto.fechaJornada, ingreso: abierto.ts, salida: m.ts, estado: 'COMPLETA' });
+        abierto = null;
+      } else {
+        cerrar();
+        res.push({ id: m.trabajadorId, fecha: m.fechaJornada, ingreso: null, salida: m.ts, estado: 'SIN_INGRESO' });
+      }
+    });
+    cerrar();
+  });
+  return res;
+}
+const fechaCorta = (f) => String(f).split('-').reverse().join('/');
+const personaCorta = (id) => {
+  const t = DB.trabajadores.find((x) => x.id === id);
+  return t ? `${nombreCorto(t.nombres)} ${capitalizar(partesNombre(t.nombres).apellidos[0])}` : id;
+};
+function pintarResumen(jornadas) {
+  const hora = (ts) => (ts ? hhmm(new Date(ts)) : '—');
+  const chip = (j) => `<span class="chip ${j.estado === 'COMPLETA' ? 'c-ok' : j.estado === 'EN_TURNO' ? 'c-turno' : 'c-falta'}">${esc(personaCorta(j.id))} <small>${j.estado === 'COMPLETA' ? `${hora(j.ingreso)}–${hora(j.salida)}` : j.estado === 'SIN_INGRESO' ? `falta ingreso · salió ${hora(j.salida)}` : j.estado === 'SIN_SALIDA' ? `falta salida · entró ${hora(j.ingreso)}` : `entró ${hora(j.ingreso)}`}</small></span>`;
+  const celda = (lista) => lista.sort((a, b) => personaCorta(a.id).localeCompare(personaCorta(b.id))).map(chip).join('') || '<span class="muted">—</span>';
+  const porFecha = {};
+  jornadas.forEach((j) => { (porFecha[j.fecha] ||= []).push(j); });
+  $('r-fecha').innerHTML = '<tr><th>Fecha</th><th>Registro completo</th><th>Registro incompleto</th><th>En turno</th></tr>' +
+    (Object.keys(porFecha).sort().reverse().map((f) => {
+      const de = (...e) => porFecha[f].filter((j) => e.includes(j.estado));
+      return `<tr><td class="nowrap">${esc(fechaCorta(f))}</td><td>${celda(de('COMPLETA'))}</td><td>${celda(de('SIN_SALIDA', 'SIN_INGRESO'))}</td><td>${celda(de('EN_TURNO'))}</td></tr>`;
+    }).join('') || '<tr><td colspan="4" class="muted">Sin jornadas.</td></tr>');
+  $('r-persona').innerHTML = '<tr><th>Trabajador</th><th>Completas</th><th>Sin salida</th><th>Fechas sin salida</th></tr>' +
+    DB.trabajadores.map((t) => {
+      const suyas = jornadas.filter((j) => j.id === t.id);
+      const falta = suyas.filter((j) => j.estado === 'SIN_SALIDA').map((j) => j.fecha).sort();
+      return `<tr><td>${esc(t.nombres)}</td><td>${suyas.filter((j) => j.estado === 'COMPLETA').length}</td><td>${falta.length ? `<span class="b bad">${falta.length}</span>` : '0'}</td><td>${falta.map((x) => esc(fechaCorta(x))).join(', ') || '<span class="muted">—</span>'}</td></tr>`;
+    }).join('');
+}
 function pintarAdmin() {
   const f = $('f-fecha').value; // vacío = todas las fechas
   const del = DB.marcaciones.filter((m) => !f || m.fechaJornada === f).sort((a, b) => b.ts.localeCompare(a.ts));
   const porT = {}; del.forEach((m) => { (porT[m.trabajadorId + '|' + m.fechaJornada] ||= []).push(m); });
   const jornadas = Object.keys(porT).length;
   const tard = del.filter((m) => m.tipo === 'INGRESO' && m.minTardanza > 0).length;
-  const sinSalida = Object.values(porT).filter((a) => a.slice().sort((x, y) => x.ts.localeCompare(y.ts)).pop().tipo === 'INGRESO').length;
+  // se arman con todas las marcaciones y después se filtra, para no cortar turnos que pasan la medianoche
+  const resumen = armarJornadas(DB.marcaciones, Date.now()).filter((j) => !f || j.fecha === f);
+  const sinSalida = resumen.filter((j) => j.estado === 'SIN_SALIDA').length;
+  pintarResumen(resumen);
   const activos = DB.trabajadores.length;
   const kpi = (n, t) => `<div class="kpi"><b>${n}</b>${t}</div>`;
   $('kpis').innerHTML = f
-    ? kpi(activos, 'Trabajadores activos') + kpi(jornadas, 'Presentes') + kpi(activos - jornadas, 'Sin marcación (¹)') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Marcaciones sin salida') + kpi(Math.round((jornadas / activos) * 100) + '%', '% asistencia (presentes/activos)')
+    ? kpi(activos, 'Trabajadores activos') + kpi(jornadas, 'Presentes') + kpi(activos - jornadas, 'Sin marcación (¹)') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Jornadas sin salida') + kpi(Math.round((jornadas / activos) * 100) + '%', '% asistencia (presentes/activos)')
     : kpi(del.length, 'Marcaciones (todas las fechas)') + kpi(jornadas, 'Jornadas con marcación') + kpi(tard, 'Tardanzas') + kpi(sinSalida, 'Jornadas sin salida');
   if (hojaUrl) { $('a-hoja').href = hojaUrl; $('a-hoja').classList.remove('hidden'); }
   $('a-tabla').innerHTML = '<tr><th>Fecha</th><th>Trabajador</th><th>Cargo</th><th>Tipo</th><th>Hora</th><th>Dirección (aprox.)</th><th>Mapa</th><th>Validación</th><th></th></tr>' +

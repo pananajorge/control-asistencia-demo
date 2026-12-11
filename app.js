@@ -477,15 +477,13 @@ mostrar('inicio');
 let avisoInstalar = null;
 const esInstalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const esIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-// El aviso superior se puede cerrar (vuelve a salir al abrir de nuevo); el botón del inicio queda siempre.
+// El aviso superior se puede cerrar (vuelve a salir al abrir de nuevo).
 const ocultarAviso = () => $('aviso-app').classList.add('hidden');
-$('b-instalar').classList.toggle('hidden', esInstalada());
 $('aviso-app').classList.toggle('hidden', esInstalada() || !!sessionStorage.getItem('ctrlasis_sin_aviso'));
 $('b-cerrar-aviso').onclick = () => { sessionStorage.setItem('ctrlasis_sin_aviso', '1'); ocultarAviso(); };
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); avisoInstalar = e; });
-window.addEventListener('appinstalled', () => { avisoInstalar = null; $('b-instalar').classList.add('hidden'); ocultarAviso(); });
-$('b-instalar-aviso').onclick = () => $('b-instalar').onclick();
-$('b-instalar').onclick = async () => {
+window.addEventListener('appinstalled', () => { avisoInstalar = null; ocultarAviso(); });
+$('b-instalar-aviso').onclick = () => {
   if (avisoInstalar) {
     const aviso = avisoInstalar; avisoInstalar = null; // el navegador solo permite usarlo una vez
     aviso.prompt();

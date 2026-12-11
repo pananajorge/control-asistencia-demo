@@ -20,6 +20,7 @@ const PERSONAL = [
   ['TRB0012', 'MAMANI CHIPANA, LEYDI'],
   ['TRB0013', 'MAMANI CHIPANA, PAMELA'],
   ['TRB0014', 'ZEVALLOS, YAMILHE ANTUANETH'],
+  ['TRB0015', 'CHICHIPE ROJAS, LESLIE MAYTHE'],
 ];
 const DB = JSON.parse(localStorage.getItem(KEY) || 'null') || {
   proyecto: { id: 'PRY001', nombre: 'Punto Express', punto: { lat: -12.0464, lng: -77.0428, radioM: 150 }, precisionMaxM: 100 },
